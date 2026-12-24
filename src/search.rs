@@ -1088,6 +1088,16 @@ mod tests {
     }
 
     #[test]
+    fn test_null_move_right_is_not_inherited() {
+        let mut game = Game::from_fen(DEFAULT_FEN).unwrap();
+        game.make_move(PieceMove::new_null());
+        game.positions.disable_null_move();
+        assert!(!game.positions.top().null_move_right);
+        game.make_move(PieceMove::new(E7, E5, DOUBLE_PAWN_PUSH));
+        assert!(game.positions.top().null_move_right);
+    }
+
+    #[test]
     fn test_is_mate() {
         let fen = "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq g3 0 2";
         let mut game = Game::from_fen(fen).unwrap();

@@ -217,6 +217,7 @@ impl PieceMoveGenerator for Game {
         let capture = self.board[m.to() as usize]; // TODO: En passant
 
         position.halfmoves_count += 1;
+        position.null_move_right = true; // Don't inherit it from the parent
 
         if !m.is_null() {
             self.bitboards[side as usize].toggle(m.from());
