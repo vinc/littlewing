@@ -235,10 +235,11 @@ impl PieceMoveList {
                     let attacks = targets & bitboards[(side ^ 1) as usize];
 
                     self.add_moves(attacks & !end_rank, dir, CAPTURE);
-                    self.add_moves(attacks & end_rank, dir, KNIGHT_PROMOTION_CAPTURE);
-                    self.add_moves(attacks & end_rank, dir, BISHOP_PROMOTION_CAPTURE);
-                    self.add_moves(attacks & end_rank, dir, ROOK_PROMOTION_CAPTURE);
+                    // NOTE: These have the same score so the best must be first
                     self.add_moves(attacks & end_rank, dir, QUEEN_PROMOTION_CAPTURE);
+                    self.add_moves(attacks & end_rank, dir, KNIGHT_PROMOTION_CAPTURE);
+                    self.add_moves(attacks & end_rank, dir, ROOK_PROMOTION_CAPTURE);
+                    self.add_moves(attacks & end_rank, dir, BISHOP_PROMOTION_CAPTURE);
                 }
             },
             _ => panic!("wrong generation stage")

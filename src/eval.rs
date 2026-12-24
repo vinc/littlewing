@@ -208,7 +208,11 @@ impl Eval for Game {
         let mut gains = [0; 32];
         let mut d = 0;
 
-        let piece = self.board[capture.to() as usize];
+        let piece = if capture.is_en_passant() {
+            PAWN // The destination square is empty
+        } else {
+            self.board[capture.to() as usize]
+        };
         let value = PIECE_VALUES[piece as usize];
         gains[d] = value;
 
@@ -358,6 +362,15 @@ mod tests {
         assert_eq!(game.see(PieceMove::new(E6, F4, CAPTURE)), KNIGHT_VALUE);
         assert_eq!(game.see(PieceMove::new(B3, C4, CAPTURE)), ROOK_VALUE - PAWN_VALUE);
         assert_eq!(game.see(PieceMove::new(D2, D4, CAPTURE)), PAWN_VALUE + ROOK_VALUE - QUEEN_VALUE);
+
+        // En passant
+        let fen = "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1";
+        game.load_fen(fen).unwrap();
+        assert_eq!(game.see(PieceMove::new(E5, D6, EN_PASSANT)), PAWN_VALUE);
+
+        let fen = "4k3/2p5/8/3pP3/8/8/8/4K3 w - d6 0 1";
+        game.load_fen(fen).unwrap();
+        assert_eq!(game.see(PieceMove::new(E5, D6, EN_PASSANT)), 0);
 
         let fen = "7k/p7/1p6/8/8/1Q6/8/7K w - - 0 1";
         game.load_fen(fen).unwrap();
