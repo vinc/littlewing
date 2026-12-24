@@ -62,7 +62,7 @@ impl UCI {
         println!("id name {}", version());
         println!("id author Vincent Ollivier");
         println!("option name Threads type spin default 1 min 1 max 64");
-        println!("option name Hash type spin default 8 min 1 max 16384");
+        println!("option name Hash type spin default {} min 1 max 16384", TT_SIZE >> 20);
         println!("uciok");
     }
 
