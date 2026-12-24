@@ -1,6 +1,24 @@
 # Changelog
 
 ## Unreleased
+### Fixed
+- Fix upper bounds saved in TT when every move fails low
+- Fix TT pollution by aborted searches
+- Fix null move pruning disabled in the whole subtree of a null move
+- Fix mate scores in TT
+- Fix time allocation with UCI `movestogo` and `movetime`
+- Fix time allocation exceeding the clock with large increments
+- Fix castling rights update on rook capture
+- Fix en passant value in SEE
+- Fix promotion captures ordering
+- Fix draw detection at the horizon
+- Fix search after `perft` in CLI
+- Fix default hash size announced in UCI
+- Fix XBoard `level` command without seconds
+- Fix stack overflow in PEXT table initialization
+### Changed
+- Use null windows and keep the result of unfinished iterations at the root
+- Compute lookup tables at compile time
 
 ## 0.8.1 (2026-10-17)
 ### Added
