@@ -131,7 +131,7 @@ impl Positions {
 
     pub fn is_draw(&self) -> bool {
         // Fifty-move rule
-        if self.top().halfmoves_count >= 99 {
+        if self.top().halfmoves_count >= 100 {
             return true; // Fifty-move rule
         }
 

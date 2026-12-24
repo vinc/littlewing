@@ -315,6 +315,11 @@ impl Search for Game {
         let side = self.side();
         let is_in_check = self.is_check(side);
 
+        // Detect draw by threefold repetitions and fifty-moves rule
+        if self.positions.is_draw() {
+            return 0;
+        }
+
         // Check Extension (CE)
         if is_in_check {
             depth += 1;
@@ -322,11 +327,6 @@ impl Search for Game {
 
         if depth == 0 {
             return self.quiescence(alpha, beta, depth - 1, ply + 1);
-        }
-
-        // Detect draw by threefold repetitions and fifty-moves rule
-        if self.positions.is_draw() {
-            return 0;
         }
 
         let hash = self.positions.top().hash;
