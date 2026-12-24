@@ -35,36 +35,37 @@ pub const QUEEN_MOBILITY:  Score =    21;
 
 pub const TEMPO:           Score =    11;
 
-lazy_static! {
-    pub static ref PIECE_VALUES: [Score; 14] = {
-        let mut piece_values = [0; 14];
+// NOTE: These tables are computed at compile time instead of using `lazy_static`
+// to avoid checking if they are initialized on every access.
+pub static PIECE_VALUES: [Score; 14] = {
+    let mut piece_values = [0; 14];
 
-        piece_values[PAWN   as usize] = PAWN_VALUE;
-        piece_values[KNIGHT as usize] = KNIGHT_VALUE;
-        piece_values[BISHOP as usize] = BISHOP_VALUE;
-        piece_values[ROOK   as usize] = ROOK_VALUE;
-        piece_values[QUEEN  as usize] = QUEEN_VALUE;
-        piece_values[KING   as usize] = KING_VALUE;
+    piece_values[PAWN   as usize] = PAWN_VALUE;
+    piece_values[KNIGHT as usize] = KNIGHT_VALUE;
+    piece_values[BISHOP as usize] = BISHOP_VALUE;
+    piece_values[ROOK   as usize] = ROOK_VALUE;
+    piece_values[QUEEN  as usize] = QUEEN_VALUE;
+    piece_values[KING   as usize] = KING_VALUE;
 
-        for i in 0..7 {
-            let j = i * 2;
-            piece_values[j + 1] = piece_values[j];
-        }
+    let mut i = 0;
+    while i < 14 {
+        piece_values[i + 1] = piece_values[i];
+        i += 2;
+    }
 
-        piece_values
-    };
+    piece_values
+};
 
-    pub static ref MOBILITY: [Score; 14] = {
-        let mut mobility = [0; 14];
+pub static MOBILITY: [Score; 14] = {
+    let mut mobility = [0; 14];
 
-        mobility[KNIGHT as usize] = KNIGHT_MOBILITY;
-        mobility[BISHOP as usize] = BISHOP_MOBILITY;
-        mobility[ROOK   as usize] = ROOK_MOBILITY;
-        mobility[QUEEN  as usize] = QUEEN_MOBILITY;
+    mobility[KNIGHT as usize] = KNIGHT_MOBILITY;
+    mobility[BISHOP as usize] = BISHOP_MOBILITY;
+    mobility[ROOK   as usize] = ROOK_MOBILITY;
+    mobility[QUEEN  as usize] = QUEEN_MOBILITY;
 
-        mobility
-    };
-}
+    mobility
+};
 
 /// Evaluation algorithms
 pub trait Eval {
@@ -107,8 +108,10 @@ impl Eval for Game {
                     material[c as usize] += BISHOP_PAIR;
                 }
                 while let Some(square) = pieces.next() {
-                    let targets = piece_attacks(piece, square, occupied);
-                    mobility[c as usize] += MOBILITY[p as usize] * targets.count() as Score;
+                    if MOBILITY[p as usize] > 0 { // Skip pawns and kings
+                        let targets = piece_attacks(piece, square, occupied);
+                        mobility[c as usize] += MOBILITY[p as usize] * targets.count() as Score;
+                    }
                     position[c as usize][0] += PST[piece as usize][square as usize][0];
                     position[c as usize][1] += PST[piece as usize][square as usize][1];
                 }

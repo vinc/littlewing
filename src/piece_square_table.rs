@@ -1,5 +1,4 @@
 use crate::common::*;
-use crate::color::*;
 use crate::piece::*;
 use crate::square::*;
 
@@ -153,31 +152,32 @@ const PIECES_ENDGAME: [[Score; 64]; 6] = [
     KING_ENDGAME,
 ];
 
-lazy_static! {
-    pub static ref PST: [[[Score; 2]; 64]; 14] = {
-        let mut pst_values = [[[0; 2]; 64]; 14];
+pub static PST: [[[Score; 2]; 64]; 14] = {
+    let mut pst_values = [[[0; 2]; 64]; 14];
 
-        for c in 0..2 {
-            for p in 0..6 {
-                for s in 0..64 {
-                    let square = (s as Square).flip((c as Color) ^ 1);
-                    let piece = (c as Color) | PIECES[p];
-
-                    let score = PIECES_OPENING[p][s];
-                    pst_values[piece as usize][square as usize][0] = score;
-
-                    let score = PIECES_ENDGAME[p][s];
-                    pst_values[piece as usize][square as usize][1] = score;
-                }
+    let mut c = 0;
+    while c < 2 {
+        let mut p = 0;
+        while p < 6 {
+            let mut s = 0;
+            while s < 64 {
+                let square = s ^ (A8 as usize * (c ^ 1)); // Flip square
+                let piece = c | PIECES[p] as usize;
+                pst_values[piece][square][0] = PIECES_OPENING[p][s];
+                pst_values[piece][square][1] = PIECES_ENDGAME[p][s];
+                s += 1;
             }
+            p += 1;
         }
+        c += 1;
+    }
 
-        pst_values
-    };
-}
+    pst_values
+};
 
 #[cfg(test)]
 mod tests {
+    use crate::color::*;
     use super::*;
 
     #[test]

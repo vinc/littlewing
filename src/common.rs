@@ -173,53 +173,58 @@ pub const END_FILES: [Bitboard; 2] = [FILE_A, FILE_H];
 pub const SEC_RANKS: [Bitboard; 2] = [RANK_3, RANK_6];
 pub const END_RANKS: [Bitboard; 2] = [RANK_8, RANK_1];
 
-lazy_static! {
-    pub static ref PIECE_MASKS: [[Bitboard; 64]; 14] = { // TODO: s/12/5/
-        let mut piece_masks = [[0u64; 64]; 14];
+// NOTE: King and knight attacks, and sliders attacks on an empty board without
+// the edges.
+pub static PIECE_MASKS: [[Bitboard; 64]; 14] = { // TODO: s/12/5/
+    let mut piece_masks = [[0u64; 64]; 14];
 
-        let deltas = [-2, -1, 0, 1, 2];
-        for x in 0..8 {
-            for y in 0..8 {
-                let from = 8 * x + y;
-                for &i in &deltas {
-                    for &j in &deltas {
-                        for k in 1..7 {
-                            let dx = x + i * k;
-                            let dy = y + j * k;
-                            let to = 8 * dx + dy;
-                            if to == from {
-                                break;
-                            }
-                            if dx as u8 >= 8 || dy as u8 >= 8 {
-                                break; // Out of board
-                            }
-                            if i == -2 || j == -2 || i == 2 || j == 2 {
-                                if i == -1 || j == -1 || i == 1 || j == 1 {
-                                    piece_masks[KNIGHT as usize][from as usize] |= 1 << to;
-                                }
-                                break;
-                            }
-                            if k == 1 {
-                                piece_masks[KING as usize][from as usize] |= 1 << to;
-                            }
-                            if (dx + i) as u8 >= 8 || (dy + j) as u8 >= 8 {
-                                break; // Edge of the board
-                            }
-                            if i == 0 || j == 0 {
-                                piece_masks[ROOK as usize][from as usize] |= 1 << to;
-                            } else {
-                                piece_masks[BISHOP as usize][from as usize] |= 1 << to;
-                            }
-                            piece_masks[QUEEN as usize][from as usize] |= 1 << to;
-                        }
-                    }
-                }
+    let mut n = 0;
+    while n < 64 * 5 * 5 {
+        let from = n / 25;
+        let x = (from / 8) as i8;
+        let y = (from % 8) as i8;
+        let i = (n % 25 / 5) as i8 - 2;
+        let j = (n % 5) as i8 - 2;
+        n += 1;
+
+        if i == 0 && j == 0 {
+            continue;
+        }
+
+        let mut k = 1;
+        while k < 7 {
+            let dx = x + i * k;
+            let dy = y + j * k;
+            if dx < 0 || dx > 7 || dy < 0 || dy > 7 {
+                break; // Out of board
             }
-        };
+            let to = 1 << (8 * dx + dy);
+            if i.abs() == 2 || j.abs() == 2 {
+                if i.abs() == 1 || j.abs() == 1 {
+                    piece_masks[KNIGHT as usize][from] |= to;
+                }
+                break;
+            }
+            if k == 1 {
+                piece_masks[KING as usize][from] |= to;
+            }
+            if dx + i < 0 || dx + i > 7 || dy + j < 0 || dy + j > 7 {
+                break; // Edge of the board
+            }
+            if i == 0 || j == 0 {
+                piece_masks[ROOK as usize][from] |= to;
+            } else {
+                piece_masks[BISHOP as usize][from] |= to;
+            }
+            piece_masks[QUEEN as usize][from] |= to;
+            k += 1;
+        }
+    }
 
-        piece_masks
-    };
+    piece_masks
+};
 
+lazy_static! {
     static ref COLORIZE: AtomicBool = AtomicBool::new(true);
 }
 

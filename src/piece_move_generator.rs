@@ -13,28 +13,30 @@ use crate::piece_move::*;
 use crate::piece_move_list::PieceMoveListStage;
 use crate::piece::PieceAttr;
 use crate::square::SquareExt;
-use crate::eval::Eval;
+use crate::eval::{Eval, PIECE_VALUES};
 
-lazy_static! {
-    // PxP =  7, PxN = 15, PxB = 23, PxR = 31, PxQ = 39, PxK = 47
-    // NxP =  6, NxN = 14, NxB = 22, NxR = 30, NxQ = 38, NxK = 46
-    // BxP =  5, BxN = 13, BxB = 21, BxR = 29, BxQ = 37, BxK = 45
-    // RxP =  4, RxN = 12, RxB = 20, RxR = 28, RxQ = 36, RxK = 44
-    // QxP =  3, QxN = 11, QxB = 19, QxR = 27, QxQ = 35, QxK = 43
-    // KxP =  2, KxN = 10, KxB = 18, KxR = 26, KxQ = 34, KxK = 42
-    pub static ref MVV_LVA_SCORES: [[Score; 13]; 13] = {
-        let pieces = [EMPTY, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING];
-        let mut mvv_lva_scores = [[0; 13]; 13];
-        for i in 1..7 {
-            for j in 1..7 {
-                let a = pieces[i as usize];
-                let v = pieces[j as usize];
-                mvv_lva_scores[a as usize][v as usize] = (8 * j) - i;
-            }
+// PxP =  7, PxN = 15, PxB = 23, PxR = 31, PxQ = 39, PxK = 47
+// NxP =  6, NxN = 14, NxB = 22, NxR = 30, NxQ = 38, NxK = 46
+// BxP =  5, BxN = 13, BxB = 21, BxR = 29, BxQ = 37, BxK = 45
+// RxP =  4, RxN = 12, RxB = 20, RxR = 28, RxQ = 36, RxK = 44
+// QxP =  3, QxN = 11, QxB = 19, QxR = 27, QxQ = 35, QxK = 43
+// KxP =  2, KxN = 10, KxB = 18, KxR = 26, KxQ = 34, KxK = 42
+pub static MVV_LVA_SCORES: [[Score; 13]; 13] = {
+    let pieces = [EMPTY, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING];
+    let mut mvv_lva_scores = [[0; 13]; 13];
+    let mut i = 1;
+    while i < 7 {
+        let mut j = 1;
+        while j < 7 {
+            let a = pieces[i] as usize;
+            let v = pieces[j] as usize;
+            mvv_lva_scores[a][v] = (8 * j as Score) - i as Score;
+            j += 1;
         }
-        mvv_lva_scores
-    };
-}
+        i += 1;
+    }
+    mvv_lva_scores
+};
 
 /// PieceMoveList generator
 pub trait PieceMoveGenerator {
@@ -60,6 +62,7 @@ pub trait PieceMoveGenerator {
 trait PieceMoveGeneratorExt {
     fn is_move_legal(&mut self, m: PieceMove) -> bool;
     fn mvv_lva(&self, m: PieceMove) -> Score;
+    fn is_good_capture(&self, m: PieceMove) -> bool;
     fn can_king_castle(&mut self, side: Color) -> bool;
     fn can_queen_castle(&mut self, side: Color) -> bool;
     fn can_castle_on(&mut self, side: Color, wing: Piece) -> bool;
@@ -126,7 +129,7 @@ impl PieceMoveGenerator for Game {
                 PieceMoveListStage::Capture => {
                     debug_assert_eq!(self.moves[i].score, CAPTURE_SCORE);
                     self.moves[i].score = self.mvv_lva(self.moves[i].item);
-                    if self.see(self.moves[i].item) >= 0 {
+                    if self.is_good_capture(self.moves[i].item) {
                         self.moves[i].score += GOOD_CAPTURE_SCORE;
                     }
                     debug_assert!(self.moves[i].item.is_capture());
@@ -484,6 +487,15 @@ impl PieceMoveGeneratorExt for Game {
         } else {
             (attacks & !occupied).get(m.to())
         }
+    }
+
+    fn is_good_capture(&self, m: PieceMove) -> bool {
+        let a = PIECE_VALUES[self.board[m.from() as usize] as usize];
+        let v = PIECE_VALUES[self.board[m.to() as usize] as usize];
+
+        // Capturing a piece of equal or greater value can't lose material so
+        // we can skip the more expensive SEE.
+        v >= a || self.see(m) >= 0
     }
 
     fn mvv_lva(&self, m: PieceMove) -> Score {

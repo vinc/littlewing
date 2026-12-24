@@ -1,5 +1,6 @@
 use std::prelude::v1::*;
 
+#[cfg(target_feature = "bmi2")]
 use crate::common::*;
 use crate::color::*;
 use crate::square::*;
@@ -18,7 +19,7 @@ pub fn rook_attacks(from: Square, occupied: Bitboard) -> Bitboard {
 }
 
 #[cfg(target_feature = "bmi2")]
-pub fn bishop_mask(from: Square) -> Bitboard {
+pub const fn bishop_mask(from: Square) -> Bitboard {
     let sq = from as usize;
     let diag = HyperbolaMask::Diag as usize;
     let anti = HyperbolaMask::Anti as usize;
@@ -26,10 +27,10 @@ pub fn bishop_mask(from: Square) -> Bitboard {
 }
 
 #[cfg(target_feature = "bmi2")]
-pub fn rook_mask(from: Square) -> Bitboard {
+pub const fn rook_mask(from: Square) -> Bitboard {
     let sq = from as usize;
     let file = HYPERBOLA_MASKS[sq][HyperbolaMask::File as usize];
-    let rank = (0xFF << (sq & !7)) & !Bitboard::from_square(from);
+    let rank = (0xFF << (sq & !7)) & !(1 << sq);
     (file & !RANK_1 & !RANK_8) | (rank & !FILE_A & !FILE_H)
 }
 
@@ -59,70 +60,59 @@ fn rank_attacks(occupied: Bitboard, sq: Square) -> Bitboard {
     FIRST_RANK_ATTACKS[o as usize][f as usize] << r
 }
 
-lazy_static! {
-    static ref HYPERBOLA_MASKS: [[Bitboard; 4]; 64] = {
-        let mut hyperbola_masks = [[0; 4]; 64];
-        for sq in 0..64 {
-            let mask = &mut hyperbola_masks[sq as usize];
-            mask[HyperbolaMask::File as usize] = generate_mask(NORTH,     sq) | generate_mask(SOUTH,     sq);
-            mask[HyperbolaMask::Rank as usize] = generate_mask(EAST,      sq) | generate_mask(WEST,      sq);
-            mask[HyperbolaMask::Diag as usize] = generate_mask(NORTHEAST, sq) | generate_mask(SOUTHWEST, sq);
-            mask[HyperbolaMask::Anti as usize] = generate_mask(NORTHWEST, sq) | generate_mask(SOUTHEAST, sq);
-        }
-        hyperbola_masks
-    };
+static HYPERBOLA_MASKS: [[Bitboard; 4]; 64] = {
+    let mut hyperbola_masks = [[0; 4]; 64];
+    let mut sq = 0;
+    while sq < 64 {
+        let mask = &mut hyperbola_masks[sq];
+        mask[HyperbolaMask::File as usize] = generate_mask(sq, 0, 1) | generate_mask(sq,  0, -1);
+        mask[HyperbolaMask::Rank as usize] = generate_mask(sq, 1, 0) | generate_mask(sq, -1,  0);
+        mask[HyperbolaMask::Diag as usize] = generate_mask(sq, 1, 1) | generate_mask(sq, -1, -1);
+        mask[HyperbolaMask::Anti as usize] = generate_mask(sq, 1, -1) | generate_mask(sq, -1, 1);
+        sq += 1;
+    }
+    hyperbola_masks
+};
 
-    static ref FIRST_RANK_ATTACKS: [[Bitboard; 8]; 64] = {
-        let mut first_rank_attacks = [[0; 8]; 64];
-        for o in 0..64 {
-            for f in 0..8 {
-                first_rank_attacks[o][f] = 0;
-
-                for i in (f + 1)..8 {
-                    first_rank_attacks[o][f] |= 1 << i;
-                    if (o << 1) & (1 << i) > 0 {
-                        break;
-                    }
+static FIRST_RANK_ATTACKS: [[Bitboard; 8]; 64] = {
+    let mut first_rank_attacks = [[0; 8]; 64];
+    let mut o = 0;
+    while o < 64 {
+        let mut f = 0;
+        while f < 8 {
+            let mut i = f + 1;
+            while i < 8 {
+                first_rank_attacks[o][f] |= 1 << i;
+                if (o << 1) & (1 << i) > 0 {
+                    break;
                 }
-                for i in (0..f).rev() {
-                    first_rank_attacks[o][f] |= 1 << i;
-                    if (o << 1) & (1 << i) > 0 {
-                        break;
-                    }
+                i += 1;
+            }
+            let mut i = f;
+            while i > 0 {
+                i -= 1;
+                first_rank_attacks[o][f] |= 1 << i;
+                if (o << 1) & (1 << i) > 0 {
+                    break;
                 }
             }
+            f += 1;
         }
+        o += 1;
+    }
 
-        first_rank_attacks
-    };
-}
+    first_rank_attacks
+};
 
-fn is_out_rank(dir: Direction, sq: Square) -> bool {
-    let crossed_north = dir.is_north() && sq.rank() == 7;
-    let crossed_south = dir.is_south() && sq.rank() == 0;
-    crossed_north || crossed_south
-}
-
-fn is_out_file(dir: Direction, sq: Square) -> bool {
-    let crossed_west = dir.is_west() && sq.file() == 0;
-    let crossed_east = dir.is_east() && sq.file() == 7;
-    crossed_west || crossed_east
-}
-
-fn generate_mask(dir: Direction, sq: Square) -> Bitboard {
-    debug_assert!(sq < OUT);
-    let shift = DIRECTION_SHIFTS[dir];
+// Generate the ray starting next to a square up to the edge of the board
+const fn generate_mask(sq: usize, dx: i8, dy: i8) -> Bitboard {
+    let mut x = (sq % 8) as i8 + dx;
+    let mut y = (sq / 8) as i8 + dy;
     let mut bb = 0;
-    let mut dest = ((sq as Shift) + shift) as Square;
-    loop {
-        if is_out_file(dir, dest) || dest >= OUT {
-            break;
-        }
-        bb |= Bitboard::from_square(dest);
-        if is_out_rank(dir, dest) {
-            break;
-        }
-        dest = ((dest as Shift) + shift) as Square;
+    while 0 <= x && x < 8 && 0 <= y && y < 8 {
+        bb |= 1 << (8 * y + x);
+        x += dx;
+        y += dy;
     }
     bb
 }

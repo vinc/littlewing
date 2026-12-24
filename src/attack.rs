@@ -92,23 +92,18 @@ pub fn piece_attacks(piece: Piece, square: Square, occupied: Bitboard) -> Bitboa
     }
 }
 
-lazy_static! {
-    pub static ref PAWN_ATTACKS: [[Bitboard; 64]; 2] = {
-        let xdirs = [LEFT, RIGHT];
-        let ydirs = [DOWN, UP];
-        let files = [FILE_H, FILE_A];
-        let mut attacks = [[0; 64]; 2];
-        for side in 0..2 {
-            for square in 0..64 {
-                for i in 0..2 {
-                    let dir = ydirs[side ^ 1] + xdirs[i];
-                    attacks[side][square] |= (1 << square).shift(dir) & !files[i];
-                }
-            }
-        }
-        attacks
-    };
-}
+pub static PAWN_ATTACKS: [[Bitboard; 64]; 2] = {
+    let mut attacks = [[0; 64]; 2];
+    let mut square = 0;
+    while square < 64 {
+        let bb: Bitboard = 1 << square;
+        let sides = ((bb & !FILE_A) >> 1) | ((bb & !FILE_H) << 1);
+        attacks[WHITE as usize][square] = sides << 8;
+        attacks[BLACK as usize][square] = sides >> 8;
+        square += 1;
+    }
+    attacks
+};
 
 #[cfg(test)]
 mod tests {

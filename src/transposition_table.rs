@@ -43,8 +43,7 @@ impl TranspositionTable {
 
     pub fn prefetch(&self, hash: u64) {
         let h = self.entries.get();
-        let n = self.len() as u64;
-        let k = (hash % n) as usize;
+        let k = (hash as usize) & (h.len() - 1); // Size is a power of two
         prefetch_read_data::<_, 0>(&h[k]);
     }
 
@@ -52,8 +51,7 @@ impl TranspositionTable {
         self.stats_lookups += 1;
 
         let h = self.entries.get();
-        let n = self.len() as u64;
-        let k = (hash % n) as usize;
+        let k = (hash as usize) & (h.len() - 1); // Size is a power of two
         let t = h[k].clone();
 
         // TODO: how faster would it be to just also return null move?
@@ -74,8 +72,7 @@ impl TranspositionTable {
     pub fn set(&mut self, hash: u64, depth: Depth, score: Score, best_move: PieceMove, bound: Bound) {
         let age = self.age.load(Ordering::Acquire);
         let h = self.entries.get();
-        let n = self.len() as u64;
-        let k = (hash % n) as usize;
+        let k = (hash as usize) & (h.len() - 1); // Size is a power of two
 
         // Always replace entries from previous searches and use depth preferred
         // replacement strategy for the current search.

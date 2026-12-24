@@ -24,38 +24,41 @@ fn pext(occupied: Bitboard, mask: u64) -> usize {
 
 const SIZE: usize = 173568;
 
+static ROOK_MASKS: [u64; 64] = {
+    let mut mask = [0; 64];
+    let mut sq = 0;
+    while sq < 64 {
+        mask[sq] = hyperbola::rook_mask(sq as Square);
+        sq += 1;
+    }
+    mask
+};
+
+static BISHOP_MASKS: [u64; 64] = {
+    let mut mask = [0; 64];
+    let mut sq = 0;
+    while sq < 64 {
+        mask[sq] = hyperbola::bishop_mask(sq as Square);
+        sq += 1;
+    }
+    mask
+};
+
+static OFFSETS: [usize; 128] = {
+    let mut offsets = [0; 128];
+    let mut offset = 0;
+    let mut i = 0;
+    while i < 128 {
+        offsets[i] = offset;
+        let mask = if i < 64 { ROOK_MASKS[i] } else { BISHOP_MASKS[i - 64] };
+        offset += 1 << mask.count_ones();
+        i += 1;
+    }
+    assert!(SIZE == offset);
+    offsets
+};
+
 lazy_static! {
-    static ref ROOK_MASKS: [u64; 64] = {
-        let mut mask = [0; 64];
-        for sq in 0..64 {
-            mask[sq] = hyperbola::rook_mask(sq as Square);
-        }
-        mask
-    };
-
-    static ref BISHOP_MASKS: [u64; 64] = {
-        let mut mask = [0; 64];
-        for sq in 0..64 {
-            mask[sq] = hyperbola::bishop_mask(sq as Square);
-        }
-        mask
-    };
-
-    static ref OFFSETS: [usize; 128] = {
-        let mut offsets = [0; 128];
-        let mut offset = 0;
-        for i in 0..64 {
-            offsets[i] = offset;
-            offset += 1 << ROOK_MASKS[i].count_ones();
-        }
-        for i in 64..128 {
-            offsets[i] = offset;
-            offset += 1 << BISHOP_MASKS[i - 64].count_ones();
-        }
-        assert_eq!(SIZE, offset);
-        offsets
-    };
-
     static ref ATTACKS: [Bitboard; SIZE] = {
         let mut table = [0; SIZE];
         for sq in 0..64 {
