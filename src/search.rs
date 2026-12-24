@@ -217,9 +217,10 @@ impl Search for Game {
             }
 
             let mut has_legal_moves = false;
+            let mut moves_count = 0;
             while let Some(m) = self.next_move() {
                 if self.clock.poll(self.nodes_count) {
-                    break; // Discard search at this depth if time is out (TODO?)
+                    break;
                 }
 
                 self.make_move(m);
@@ -229,12 +230,31 @@ impl Search for Game {
                     continue;
                 }
                 has_legal_moves = true;
+                moves_count += 1;
                 self.nodes_count += 1;
 
-                let score = -self.search_node(-beta, -alpha, depth - 1, ply + 1);
+                // Search the first move with the full window and the others
+                // with a null window, unless they turn out to be better.
+                let mut score = alpha + 1;
+                if moves_count > 1 {
+                    score = -self.search_node(-alpha - 1, -alpha, depth - 1, ply + 1);
+                }
+                if score > alpha {
+                    score = -self.search_node(-beta, -alpha, depth - 1, ply + 1);
+                }
+
+                // Discard the score of an aborted search but keep the best
+                // move found so far at this depth, if any.
+                if self.clock.poll(self.nodes_count) {
+                    self.undo_move(m);
+                    if best_move.is_null() && best_moves[depth as usize].is_null() {
+                        best_moves[depth as usize] = m; // Always play something
+                    }
+                    break;
+                }
 
                 if score > alpha {
-                    if self.is_search_verbose && !self.clock.poll(self.nodes_count) {
+                    if self.is_search_verbose {
                         // TODO: skip the first thousand nodes to gain time?
 
                         self.tt.set(hash, depth, score, m, Bound::Exact);
@@ -251,7 +271,7 @@ impl Search for Game {
             }
 
             // Save the best move
-            if !best_moves[depth as usize].is_null() && (depth == 1 || !self.clock.poll(self.nodes_count)) {
+            if !best_moves[depth as usize].is_null() {
                 best_move = best_moves[depth as usize];
                 best_score = best_scores[depth as usize];
 
