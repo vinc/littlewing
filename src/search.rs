@@ -445,6 +445,9 @@ impl Search for Game {
                 if fp_allowed && depth < 6 {
                     let margin = (FP_MARGIN as Score) * (depth as Score);
                     if eval + margin < alpha {
+                        if best_score < eval + margin {
+                            best_score = eval + margin;
+                        }
                         self.undo_move(m);
                         continue;
                     }
@@ -522,6 +525,8 @@ impl Search for Game {
                 alpha = score;
                 best_score = score;
                 best_move = m;
+            } else if score > best_score {
+                best_score = score; // Keep the upper bound valid on fail-low
             }
         }
 
@@ -804,6 +809,7 @@ mod tests {
     use crate::piece_move_generator::PieceMoveGenerator;
     use crate::piece_move_notation::PieceMoveNotation;
     use crate::search::Search;
+    use crate::transposition::Bound;
 
     #[test]
     fn test_perft() {
@@ -1034,6 +1040,29 @@ mod tests {
         let m = game.search(1..100).unwrap();
         assert_eq!(m, PieceMove::new(E1, F1, QUIET_MOVE));
         */
+    }
+
+    #[test]
+    fn test_upper_bound() {
+        // The queen can take a defended pawn but white has many quiet
+        // moves. If the first move searched (Qxd5) is bad its score must not
+        // be saved as the upper bound of the node.
+        let fen = "3qk3/8/4p3/3p4/8/8/3Q4/3K4 w - - 0 1";
+        for depth in 1..6 {
+            let mut game = Game::from_fen(fen).unwrap();
+            game.clock = Clock::new(1, 60 * 1000);
+            game.clock.start(game.positions.len());
+
+            let exact = game.search_node(-INF, INF, depth, 1);
+            game.tt.clear();
+            let alpha = exact + 20;
+            let score = game.search_node(alpha, alpha + 1, depth, 1);
+            assert!(score <= alpha);
+
+            let t = game.tt.get(game.positions.top().hash).unwrap();
+            assert_eq!(t.bound(), Bound::Upper);
+            assert!(t.score() > exact - 300, "{} <= {}", t.score(), exact - 300);
+        }
     }
 
     #[test]
