@@ -483,6 +483,10 @@ impl Search for Game {
 
             self.undo_move(m);
 
+            if self.clock.poll(self.nodes_count) {
+                return 0;
+            }
+
             if score > alpha {
                 if score >= beta {
                     // Killer Heuristic (KH / 50 ELO)
@@ -616,6 +620,10 @@ impl Search for Game {
             let score = -self.quiescence(-beta, -alpha, depth - 1, ply + 1);
 
             self.undo_move(m);
+
+            if self.clock.poll(self.nodes_count) {
+                return 0;
+            }
 
             if score > alpha {
                 if score >= beta {
