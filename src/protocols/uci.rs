@@ -122,7 +122,7 @@ impl UCI {
     fn cmd_go(&mut self, args: &[&str]) {
         self.abort_search();
         let side = self.game.side();
-        let mut moves = 0;
+        let mut moves: u16 = 0;
         let mut time = 0;
         let mut time_increment = 0;
         let mut i = 0;
@@ -132,42 +132,51 @@ impl UCI {
                 "infinite" => {
                     time = u64::MAX;
                 },
+                // NOTE: The time can be negative if the engine is late
                 "wtime" if i + 1 < n => {
                     i += 1;
                     if side == WHITE {
-                        time = args[i].parse().unwrap();
+                        time = args[i].parse().unwrap_or(0);
                     }
                 },
                 "btime" if i + 1 < n => {
                     i += 1;
                     if side == BLACK {
-                        time = args[i].parse().unwrap();
+                        time = args[i].parse().unwrap_or(0);
                     }
                 },
                 "winc" if i + 1 < n => {
                     i += 1;
                     if side == WHITE {
-                        time_increment = args[i].parse().unwrap();
+                        time_increment = args[i].parse().unwrap_or(0);
                     }
                 },
                 "binc" if i + 1 < n => {
                     i += 1;
                     if side == BLACK {
-                        time_increment = args[i].parse().unwrap();
+                        time_increment = args[i].parse().unwrap_or(0);
                     }
                 },
                 "movetime" if i + 1 < n => {
                     i += 1;
-                    time = args[i].parse().unwrap();
+                    time = args[i].parse().unwrap_or(0);
+                    moves = 1; // Use all the time for this move
                 },
                 "movestogo" if i + 1 < n => {
                     i += 1;
-                    moves = args[i].parse().unwrap();
+                    moves = args[i].parse().unwrap_or(0);
                 },
                 _ => {}
             }
             i += 1;
         }
+
+        // UCI gives the number of moves left until the next time control, but
+        // the clock needs the total including the moves already played.
+        if moves > 0 {
+            moves += ((self.game.positions.len() - 1) / 2) as u16;
+        }
+
         self.game.clock = Clock::new(moves, time);
         self.game.clock.set_time_increment(time_increment);
         self.print_bestmove.store(true, Ordering::Relaxed);

@@ -69,9 +69,13 @@ impl Clock {
     }
 
     pub fn allocated_time(&self) -> u64 {
+        // The increment of the last move was already added to the clock so
+        // there's only `moves - 1` increments left to receive. Counting one
+        // more would allocate more time than what is left on the clock when
+        // it runs low.
         let moves = self.moves_remaining as u64;
-        let time = self.time_remaining + moves * self.time_increment as u64;
-        time / moves
+        let time = self.time_remaining + (moves - 1) * self.time_increment as u64;
+        (time / moves).min(self.time_remaining)
     }
 
     pub fn elapsed_time(&self) -> u64 {
@@ -96,5 +100,38 @@ impl Clock {
         }
 
         self.is_finished.load(Ordering::Relaxed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_allocated_time() {
+        // 40 moves in 5 minutes
+        let mut clock = Clock::new(40, 300_000);
+        clock.start(1); // First move of the game
+        assert_eq!(clock.allocated_time(), 300_000 / 40);
+        clock.start(1 + 2 * 39); // Last move of the time control
+        assert_eq!(clock.allocated_time(), 300_000);
+        clock.start(1 + 2 * 40); // First move of the next time control
+        assert_eq!(clock.allocated_time(), 300_000 / 40);
+    }
+
+    #[test]
+    fn test_allocated_time_with_increment() {
+        // The clock should never run out of time, even in very long games
+        for (time, inc) in [(10_000, 100), (120_000, 1000), (180_000, 2000), (900_000, 10_000), (0, 5000)] {
+            let mut remaining = time + inc;
+            for i in 0..500 {
+                let mut clock = Clock::new(0, remaining);
+                clock.set_time_increment(inc as u16);
+                clock.start(1 + 2 * i);
+                assert!(clock.allocated_time() <= remaining);
+                remaining = remaining - clock.allocated_time() + inc;
+                assert!(remaining >= inc);
+            }
+        }
     }
 }

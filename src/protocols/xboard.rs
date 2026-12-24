@@ -129,7 +129,7 @@ impl XBoard {
                 m * 60 + s
             }
             None => {
-                args[2].parse().unwrap()
+                args[2].parse::<u64>().unwrap() * 60
             }
         };
         self.game.clock = Clock::new(moves, time * 1000);
