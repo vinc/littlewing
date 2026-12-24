@@ -49,6 +49,32 @@ lazy_static! {
 }
 
 
+// Any score above that is a mate score
+const MATE: Score = INF - MAX_PLY as Score;
+
+// Mate scores are relative to the root in the search, but they must be relative
+// to the current node in the transposition table because the same position can
+// be reached at another ply or from another root.
+fn score_to_tt(score: Score, ply: usize) -> Score {
+    if score >= MATE {
+        score + ply as Score
+    } else if score <= -MATE {
+        score - ply as Score
+    } else {
+        score
+    }
+}
+
+fn score_from_tt(score: Score, ply: usize) -> Score {
+    if score >= MATE {
+        score - ply as Score
+    } else if score <= -MATE {
+        score + ply as Score
+    } else {
+        score
+    }
+}
+
 /// Search the game
 pub trait Search {
     /// Search the number of legal moves at the given depth
@@ -178,6 +204,10 @@ impl Search for Game {
         if self.is_search_verbose {
             self.print_thinking_init();
         }
+
+        // Set the root score for the improving heuristic
+        let eval = self.eval();
+        self.positions.set_score(eval);
 
         // Current best move
         #[allow(unused_assignments)]
@@ -320,13 +350,18 @@ impl Search for Game {
             return 0;
         }
 
+        // Maximum depth abort
+        if ply >= MAX_PLY {
+            return self.eval();
+        }
+
         // Check Extension (CE)
         if is_in_check {
             depth += 1;
         }
 
         if depth == 0 {
-            return self.quiescence(alpha, beta, depth - 1, ply + 1);
+            return self.quiescence(alpha, beta, depth - 1, ply);
         }
 
         let hash = self.positions.top().hash;
@@ -340,23 +375,24 @@ impl Search for Game {
         // Try to get the best move from transposition table (TT / 175 ELO)
         if let Some(t) = self.tt.get(hash) {
             if !is_pv && t.depth() >= depth {
+                let tt_score = score_from_tt(t.score(), ply);
                 match t.bound() {
                     Bound::Exact => {
-                        return t.score();
+                        return tt_score;
                     },
                     Bound::Lower => {
-                        if t.score() > alpha {
-                            alpha = t.score();
+                        if tt_score > alpha {
+                            alpha = tt_score;
                         }
                     },
                     Bound::Upper => {
-                        if t.score() < beta {
-                            beta = t.score();
+                        if tt_score < beta {
+                            beta = tt_score;
                         }
                     }
                 }
                 if alpha >= beta {
-                    return t.score();
+                    return tt_score;
                 }
             }
 
@@ -379,7 +415,7 @@ impl Search for Game {
             !is_in_check &&
             !is_pawn_ending &&
             depth < 7 &&
-            eval.abs() < INF - MAX_PLY as Score &&
+            beta.abs() < MATE &&
             eval >= beta + rfp_margin - rfp_improv;
 
         if rfp_allowed {
@@ -543,7 +579,7 @@ impl Search for Game {
                             self.dec_history(previous_move, depth);
                         }
                     }
-                    self.tt.set(hash, depth, score, m, Bound::Lower);
+                    self.tt.set(hash, depth, score_to_tt(score, ply), m, Bound::Lower);
                     return score;
                 }
 
@@ -569,7 +605,7 @@ impl Search for Game {
             } else {
                 Bound::Upper
             };
-            self.tt.set(hash, depth, best_score, best_move, bound);
+            self.tt.set(hash, depth, score_to_tt(best_score, ply), best_move, bound);
         }
 
         alpha
@@ -610,23 +646,24 @@ impl Search for Game {
 
         if let Some(t) = self.tt.get(hash) {
             if t.depth() >= depth { // This node has already been searched
+                let tt_score = score_from_tt(t.score(), ply);
                 match t.bound() {
                     Bound::Exact => {
-                        return t.score();
+                        return tt_score;
                     },
                     Bound::Lower => {
-                        if t.score() > alpha {
-                            alpha = t.score();
+                        if tt_score > alpha {
+                            alpha = tt_score;
                         }
                     },
                     Bound::Upper => {
-                        if t.score() < beta {
-                            beta = t.score();
+                        if tt_score < beta {
+                            beta = tt_score;
                         }
                     }
                 }
                 if alpha >= beta {
-                    return t.score();
+                    return tt_score;
                 }
             }
 
@@ -659,7 +696,7 @@ impl Search for Game {
 
             if score > alpha {
                 if score >= beta {
-                    self.tt.set(hash, depth, score, m, Bound::Lower);
+                    self.tt.set(hash, depth, score_to_tt(score, ply), m, Bound::Lower);
                     return score;
                 }
                 alpha = score;
@@ -673,7 +710,7 @@ impl Search for Game {
             } else {
                 Bound::Upper
             };
-            self.tt.set(hash, depth, alpha, best_move, bound);
+            self.tt.set(hash, depth, score_to_tt(alpha, ply), best_move, bound);
         }
 
         alpha
