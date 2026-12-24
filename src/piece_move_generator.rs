@@ -266,12 +266,12 @@ impl PieceMoveGenerator for Game {
                 // Update opponent's castling rights on rook capture
                 if capture.kind() == ROOK {
                     if m.to() == H1.flip(side ^ 1) {
-                        if position.castling_right(side, KING) {
+                        if position.castling_right(side ^ 1, KING) {
                             position.reset_castling_right(side ^ 1, KING);
                             position.hash ^= self.zobrist.castling_right(side ^ 1, KING);
                         }
                     } else if m.to() == A1.flip(side ^ 1) {
-                        if position.castling_right(side, QUEEN) {
+                        if position.castling_right(side ^ 1, QUEEN) {
                             position.reset_castling_right(side ^ 1, QUEEN);
                             position.hash ^= self.zobrist.castling_right(side ^ 1, QUEEN);
                         }
@@ -578,6 +578,21 @@ mod tests {
         assert_ne!(game.positions.top().hash, hash3);
         game.make_move(PieceMove::new(G1, F3, QUIET_MOVE));
         assert_eq!(game.positions.top().hash, hash2);
+    }
+
+    #[test]
+    fn test_make_move_castling_rights_hash() {
+        // The hash should be the same as if the position was loaded from FEN
+        // after a rook capture, whatever the castling rights of each side.
+        for rights in ["KQkq", "KQk", "kq", "K", "-"] {
+            let fen = format!("r3k2r/8/8/3b4/8/8/8/R3K2R b {} - 0 1", rights);
+            let mut game = Game::from_fen(&fen).unwrap();
+            let m = game.move_from_lan("d5h1");
+            game.make_move(m);
+            let copy = Game::from_fen(&game.to_fen()).unwrap();
+            assert_eq!(copy.positions.top().hash, game.positions.top().hash);
+            assert!(!game.positions.top().castling_right(WHITE, KING));
+        }
     }
 
     #[test]

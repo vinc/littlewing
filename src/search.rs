@@ -837,6 +837,15 @@ mod tests {
         assert_eq!(game.perft(2), 264);
         assert_eq!(game.perft(3), 9467);
 
+        // Capturing a rook should only remove its own castling right
+        let fen = "4k2r/6B1/8/8/8/8/7r/4K3 w k - 0 1";
+        game.load_fen(fen).unwrap();
+        assert_eq!(game.perft(4), 70986);
+
+        let fen = "r3k3/1B6/8/8/8/8/r7/4K3 w q - 0 1";
+        game.load_fen(fen).unwrap();
+        assert_eq!(game.perft(4), 65870);
+
         // Kiwipete position
         let fen = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -";
         game.load_fen(fen).unwrap();
