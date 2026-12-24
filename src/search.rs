@@ -491,6 +491,11 @@ impl Search for Game {
 
             self.undo_move(m);
 
+            // Discard the score of an aborted search
+            if self.clock.poll(self.nodes_count) {
+                return 0;
+            }
+
             if score > alpha {
                 if score >= beta {
                     // Killer Heuristic (KH / 50 ELO)
@@ -626,6 +631,11 @@ impl Search for Game {
             let score = -self.quiescence(-beta, -alpha, depth - 1, ply + 1);
 
             self.undo_move(m);
+
+            // Discard the score of an aborted search
+            if self.clock.poll(self.nodes_count) {
+                return 0;
+            }
 
             if score > alpha {
                 if score >= beta {
@@ -1063,6 +1073,18 @@ mod tests {
             assert_eq!(t.bound(), Bound::Upper);
             assert!(t.score() > exact - 300, "{} <= {}", t.score(), exact - 300);
         }
+    }
+
+    #[test]
+    fn test_aborted_search_is_not_saved() {
+        let fen = "r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P1B2/2PBPN2/PP1N1PPP/R2QK2R w KQ - 0 9";
+        let mut game = Game::from_fen(fen).unwrap();
+        game.clock = Clock::new(1, 0); // Abort at the first poll
+        game.clock.start(game.positions.len());
+
+        let score = game.search_node(-1000, -999, 20, 1);
+        assert_eq!(score, 0);
+        assert_eq!(game.tt.get(game.positions.top().hash), None);
     }
 
     #[test]
