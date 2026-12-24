@@ -1111,24 +1111,30 @@ mod tests {
 
     #[test]
     fn test_upper_bound() {
-        // The queen can take a defended pawn but white has many quiet
-        // moves. If the first move searched (Qxd5) is bad its score must not
-        // be saved as the upper bound of the node.
-        let fen = "3qk3/8/4p3/3p4/8/8/3Q4/3K4 w - - 0 1";
-        for depth in 1..6 {
+        // When every move fails low the upper bound saved must be the score of
+        // the best move, not the one of the first move. Here white can take a
+        // knight but the first move searched is the quiet one from TT, which
+        // is refuted by the static eval of the reply.
+        let fen = "4k3/8/8/3n4/4P3/8/8/4K1N1 w - - 0 1";
+        let quiet_move = PieceMove::new(E1, D1, QUIET_MOVE);
+        for depth in 2..6 {
             let mut game = Game::from_fen(fen).unwrap();
             game.clock = Clock::new(1, 60 * 1000);
             game.clock.start(game.positions.len());
+            let hash = game.positions.top().hash;
 
             let exact = game.search_node(-INF, INF, depth, 1);
+
             game.tt.clear();
+            game.tt.set(hash, 0, 0, quiet_move, Bound::Lower);
             let alpha = exact + 20;
             let score = game.search_node(alpha, alpha + 1, depth, 1);
             assert!(score <= alpha);
 
-            let t = game.tt.get(game.positions.top().hash).unwrap();
+            let t = game.tt.get(hash).unwrap();
+            assert_eq!(t.depth(), depth);
             assert_eq!(t.bound(), Bound::Upper);
-            assert!(t.score() > exact - 300, "{} <= {}", t.score(), exact - 300);
+            assert!(t.score() >= exact, "{} < {} at depth {}", t.score(), exact, depth);
         }
     }
 
