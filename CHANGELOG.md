@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Discard aborted search score (#167)
 
 ## 0.8.1 (2026-10-17)
 ### Added
