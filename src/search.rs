@@ -112,6 +112,11 @@ impl Search for Game {
         // case we don't decrement the ply counter that is already at 0.
         self.moves.clear_all();
 
+        // Those are set by perft but the search needs them to work, otherwise
+        // quiescence would skip every capture.
+        self.moves.skip_ordering = false;
+        self.moves.skip_killers = false;
+
         self.clock.start(self.positions.len());
 
         let n = if cfg!(feature = "std") { self.threads_count } else { 0 };
