@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Optimize modulo in TT (#171)
 - Use ref to eval tables (#170)
 - Add null window to root search (#169)
 - Keep best move from aborted search (#168)
