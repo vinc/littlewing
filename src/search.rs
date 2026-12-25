@@ -211,7 +211,7 @@ impl Search for Game {
                 }
             }
 
-            let mut has_legal_moves = false;
+            let mut moves_count = 0;
             while let Some(m) = self.next_move() {
                 if self.clock.poll(self.nodes_count) {
                     break;
@@ -224,10 +224,17 @@ impl Search for Game {
                     continue;
                 }
 
-                has_legal_moves = true;
+                moves_count += 1;
                 self.nodes_count += 1;
 
-                let score = -self.search_node(-beta, -alpha, depth - 1, ply + 1);
+                // Null Window (NW)
+                let mut score = alpha + 1;
+                if moves_count > 1 {
+                    score = -self.search_node(-alpha - 1, -alpha, depth - 1, ply + 1);
+                }
+                if score > alpha {
+                    score = -self.search_node(-beta, -alpha, depth - 1, ply + 1);
+                }
 
                 if self.clock.poll(self.nodes_count) {
                     if best_move.is_null() && best_moves[depth as usize].is_null() {
@@ -243,7 +250,7 @@ impl Search for Game {
 
                         self.tt.set(hash, depth, score, m, Bound::Exact);
 
-                        // Get the PV line from the TT.
+                        // Get the PV line from the TT
                         #[cfg(feature = "std")]
                         self.print_thinking(depth, score, m);
                     }
@@ -264,7 +271,7 @@ impl Search for Game {
             }
 
             // No need to iterate if there's no legal moves to play
-            if !has_legal_moves {
+            if moves_count == 0 {
                 break;
             }
         }
@@ -477,7 +484,7 @@ impl Search for Game {
 
                 r = r.clamp(0, depth - 1);
 
-                // Search the other moves with the reduced window
+                // Null Window (NW)
                 score = -self.search_node(-alpha - 1, -alpha, depth - r - 1, ply + 1);
 
                 // LMR re-search
