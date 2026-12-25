@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add null window to root search (#169)
 - Keep best move from aborted search (#168)
 - Discard aborted search score (#167)
 
