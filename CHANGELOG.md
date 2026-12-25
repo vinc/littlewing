@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Keep best move from aborted search (#168)
 - Discard aborted search score (#167)
 
 ## 0.8.1 (2026-10-17)
