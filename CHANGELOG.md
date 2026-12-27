@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix time increment (#174)
 - Fix fifty-move rule (#173)
 - Fix static exchange evaluation (#124)
 - Fix castling rights after rook capture (#172)
