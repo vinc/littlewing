@@ -131,7 +131,7 @@ impl Positions {
 
     pub fn is_draw(&self) -> bool {
         // Fifty-move rule
-        if self.top().halfmoves_count >= 99 {
+        if self.top().halfmoves_count >= 100 {
             return true; // Fifty-move rule
         }
 
@@ -238,5 +238,17 @@ mod tests {
         assert_eq!(pos.castling_right(WHITE, QUEEN), false);
         assert_eq!(pos.castling_right(BLACK, KING),  false);
         assert_eq!(pos.castling_right(BLACK, QUEEN), false);
+    }
+
+    #[test]
+    fn test_is_draw() {
+        let mut positions = Positions::new();
+        positions.push(Position::new());
+
+        positions.set_halfmoves(99);
+        assert!(!positions.is_draw());
+
+        positions.set_halfmoves(100);
+        assert!(positions.is_draw());
     }
 }
