@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix castling rights after rook capture (#172)
 - Optimize modulo in TT (#171)
 - Use ref to eval tables (#170)
 - Add null window to root search (#169)
