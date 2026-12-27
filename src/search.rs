@@ -309,6 +309,9 @@ impl Search for Game {
 
         // Detect draw by threefold repetitions and fifty-move rule
         if self.positions.is_draw() {
+            if is_in_check && self.is_mate() {
+                return -INF + ply as Score;
+            }
             return 0;
         }
 
@@ -962,6 +965,31 @@ mod tests {
         for depth in 1..5 {
             let score = game.search_node(alpha, beta, depth, ply + 1);
             assert_eq!(score, 0);
+        }
+    }
+
+    #[test]
+    fn test_mate_with_fifty_move_rule() {
+        let fens = [
+            "7k/8/6K1/8/8/8/8/R7 w - - 98 90",
+            "7k/8/6K1/8/8/8/8/R7 w - - 99 90"
+        ];
+
+        for fen in fens {
+            let mut game = Game::from_fen(fen).unwrap();
+
+            game.nodes_count = 0;
+            game.clock = Clock::new(1, 5 * 1000); // 5 seconds
+            game.clock.start(game.positions.len());
+
+            let ply = 0;
+            let alpha = -INF;
+            let beta = INF;
+
+            for depth in 1..5 {
+                let score = game.search_node(alpha, beta, depth, ply + 1);
+                assert_eq!(score, INF - 2);
+            }
         }
     }
 
