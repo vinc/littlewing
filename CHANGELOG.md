@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix fifty-move rule (#173)
 - Fix static exchange evaluation (#124)
 - Fix castling rights after rook capture (#172)
 - Optimize modulo in TT (#171)
