@@ -266,12 +266,12 @@ impl PieceMoveGenerator for Game {
                 // Update opponent's castling rights on rook capture
                 if capture.kind() == ROOK {
                     if m.to() == H1.flip(side ^ 1) {
-                        if position.castling_right(side, KING) {
+                        if position.castling_right(side ^ 1, KING) {
                             position.reset_castling_right(side ^ 1, KING);
                             position.hash ^= self.zobrist.castling_right(side ^ 1, KING);
                         }
                     } else if m.to() == A1.flip(side ^ 1) {
-                        if position.castling_right(side, QUEEN) {
+                        if position.castling_right(side ^ 1, QUEEN) {
                             position.reset_castling_right(side ^ 1, QUEEN);
                             position.hash ^= self.zobrist.castling_right(side ^ 1, QUEEN);
                         }
