@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix static exchange evaluation (#124)
 - Fix castling rights after rook capture (#172)
 - Optimize modulo in TT (#171)
 - Use ref to eval tables (#170)
