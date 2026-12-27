@@ -4,22 +4,50 @@ use std::ops::Range;
 #[cfg(feature = "std")]
 use std::thread;
 
-use crate::color::*;
 use crate::piece::*;
 use crate::common::*;
 use crate::attack::Attack;
 use crate::bitboard::BitboardExt;
 use crate::eval::Eval;
-#[cfg(feature = "std")]
-use crate::fen::FEN;
 use crate::game::Game;
 use crate::history::HistoryHeuristic;
 use crate::piece_move::PieceMove;
 use crate::piece_move_generator::PieceMoveGenerator;
-use crate::piece_move_notation::PieceMoveNotation;
 use crate::transposition::Bound;
+
+#[cfg(feature = "std")]
+use crate::color::*;
+#[cfg(feature = "std")]
+use crate::fen::FEN;
+#[cfg(feature = "std")]
+use crate::piece_move_notation::PieceMoveNotation;
 #[cfg(feature = "std")]
 use crate::protocols::Protocol;
+
+const DP_MARGIN: Score = 1000;
+const RFP_MARGIN: Score = 75;
+const RFP_IMPROV: Score = 20;
+const FP_MARGIN: Score = 50;
+const LMR_MIN: Score = 75;
+const LMR_DIV: Score = 250;
+
+lazy_static! {
+    pub static ref LMR: [[Depth; MAX_MOVES]; MAX_PLY] = {
+        let mut lmr = [[0; MAX_MOVES]; MAX_PLY];
+        let min = (LMR_MIN as f64) / 100.0;
+        let div = (LMR_DIV as f64) / 100.0;
+        for depth in 1..MAX_PLY {
+            for moves in 1..MAX_MOVES {
+                let r = min + libm::log(depth as f64) * libm::log(moves as f64) / div;
+                debug_assert!(r >= 0.0);
+                debug_assert!(r < Depth::MAX as f64);
+                lmr[depth][moves] = libm::round(r) as Depth;
+            }
+        }
+        lmr
+    };
+}
+
 
 /// Search the game
 pub trait Search {
@@ -42,14 +70,11 @@ pub trait Search {
     fn get_moves(&mut self) -> Vec<PieceMove>;
 }
 
+#[cfg(feature = "std")]
 trait SearchExt {
     fn get_pv(&mut self, depth: Depth) -> String;
-
-    #[cfg(feature = "std")]
     fn print_debug_init(&self, depth: Depth);
-    #[cfg(feature = "std")]
     fn print_thinking_init(&self);
-    #[cfg(feature = "std")]
     fn print_thinking(&mut self, depth: Depth, score: Score, m: PieceMove);
 }
 
@@ -113,7 +138,7 @@ impl Search for Game {
                     clone.is_debug = false;
                 }
 
-                let min_depth = depths.start; // TODO: + i as usize;
+                let min_depth = depths.start;
                 let max_depth = depths.end;
 
                 let builder = thread::Builder::new().
@@ -186,10 +211,10 @@ impl Search for Game {
                 }
             }
 
-            let mut has_legal_moves = false;
+            let mut moves_count = 0;
             while let Some(m) = self.next_move() {
                 if self.clock.poll(self.nodes_count) {
-                    break; // Discard search at this depth if time is out (TODO?)
+                    break;
                 }
 
                 self.make_move(m);
@@ -198,18 +223,34 @@ impl Search for Game {
                     self.undo_move(m);
                     continue;
                 }
-                has_legal_moves = true;
+
+                moves_count += 1;
                 self.nodes_count += 1;
 
-                let score = -self.search_node(-beta, -alpha, depth - 1, ply + 1);
+                // Null Window (NW)
+                let mut score = alpha + 1;
+                if moves_count > 1 {
+                    score = -self.search_node(-alpha - 1, -alpha, depth - 1, ply + 1);
+                }
+                if score > alpha {
+                    score = -self.search_node(-beta, -alpha, depth - 1, ply + 1);
+                }
+
+                if self.clock.poll(self.nodes_count) {
+                    if best_move.is_null() && best_moves[depth as usize].is_null() {
+                        best_moves[depth as usize] = m;
+                    }
+                    self.undo_move(m);
+                    break;
+                }
 
                 if score > alpha {
-                    if self.is_search_verbose && !self.clock.poll(self.nodes_count) {
+                    if self.is_search_verbose {
                         // TODO: skip the first thousand nodes to gain time?
 
                         self.tt.set(hash, depth, score, m, Bound::Exact);
 
-                        // Get the PV line from the TT.
+                        // Get the PV line from the TT
                         #[cfg(feature = "std")]
                         self.print_thinking(depth, score, m);
                     }
@@ -217,11 +258,12 @@ impl Search for Game {
                     best_scores[depth as usize] = score;
                     best_moves[depth as usize] = m;
                 }
+
                 self.undo_move(m);
             }
 
             // Save the best move
-            if !best_moves[depth as usize].is_null() && (depth == 1 || !self.clock.poll(self.nodes_count)) {
+            if !best_moves[depth as usize].is_null() {
                 best_move = best_moves[depth as usize];
                 best_score = best_scores[depth as usize];
 
@@ -229,7 +271,7 @@ impl Search for Game {
             }
 
             // No need to iterate if there's no legal moves to play
-            if !has_legal_moves {
+            if moves_count == 0 {
                 break;
             }
         }
@@ -257,9 +299,17 @@ impl Search for Game {
         }
     }
 
-    fn search_node(&mut self, mut alpha: Score, mut beta: Score, depth: Depth, ply: usize) -> Score {
+    fn search_node(&mut self, mut alpha: Score, mut beta: Score, mut depth: Depth, ply: usize) -> Score {
         if self.clock.poll(self.nodes_count) {
             return 0;
+        }
+
+        let side = self.side();
+        let is_in_check = self.is_check(side);
+
+        // Check Extension (CE)
+        if is_in_check {
+            depth += 1;
         }
 
         if depth == 0 {
@@ -272,7 +322,6 @@ impl Search for Game {
         }
 
         let hash = self.positions.top().hash;
-        let side = self.side();
         let is_null_move = !self.positions.top().null_move_right;
         let is_pv = alpha != beta - 1;
 
@@ -307,20 +356,23 @@ impl Search for Game {
         }
 
         let eval = self.eval();
-        let is_in_check = self.is_check(side);
+        self.positions.set_score(eval);
+        let is_improving = self.positions.is_improving();
+
         let pieces_count = self.bitboard(side).count();
         let pawns_count = self.bitboard(side | PAWN).count();
         let is_pawn_ending = pieces_count == pawns_count + 1; // pawns + king
 
         // Reverse Futility Pruning (RFP)
-        let rfp_margin = 75 * depth as Score;
+        let rfp_margin = RFP_MARGIN * depth as Score;
+        let rfp_improv = RFP_IMPROV * is_improving as Score;
         let rfp_allowed =
             !is_pv &&
             !is_in_check &&
             !is_pawn_ending &&
             depth < 7 &&
             eval.abs() < INF - MAX_PLY as Score &&
-            eval >= beta + rfp_margin;
+            eval >= beta + rfp_margin - rfp_improv;
 
         if rfp_allowed {
             return eval;
@@ -331,7 +383,8 @@ impl Search for Game {
             !is_pv &&
             !is_in_check &&
             !is_null_move &&
-            !is_pawn_ending;
+            !is_pawn_ending &&
+            eval >= beta;
 
         if nmp_allowed {
             let r = (3 + depth / 4).clamp(0, depth - 1);
@@ -369,27 +422,27 @@ impl Search for Game {
             self.moves.add_move(best_move);
         }
 
-        let mut has_legal_moves = false;
-        let mut is_first_move = true;
+        let mut moves_count = 0;
         while let Some(m) = self.next_move() {
             self.make_move(m);
+
+            self.tt.prefetch(self.positions.top().hash);
 
             if self.is_check(side) {
                 self.undo_move(m);
                 continue;
             }
 
+            moves_count += 1;
             self.nodes_count += 1;
-            has_legal_moves = true;
 
             let mut score;
-            if is_first_move {
+            if moves_count == 1 {
                 // Search the first move with the full window
                 score = -self.search_node(-beta, -alpha, depth - 1, ply + 1);
 
                 best_score = score;
                 best_move = m;
-                is_first_move = false;
             } else {
                 let is_giving_check = self.is_check(side ^ 1);
                 let mut r = 0; // Depth reduction
@@ -399,11 +452,10 @@ impl Search for Game {
                     !is_pv &&
                     !is_in_check &&
                     !is_giving_check &&
-                    !m.is_capture() &&
-                    !m.is_promotion();
+                    m.is_quiet();
 
                 if fp_allowed && depth < 6 {
-                    let margin = 100 * depth as Score;
+                    let margin = (FP_MARGIN as Score) * (depth as Score);
                     if eval + margin < alpha {
                         self.undo_move(m);
                         continue;
@@ -412,21 +464,27 @@ impl Search for Game {
 
                 // Late Move Reduction (LMR / 35 ELO)
                 let lmr_allowed =
-                    !is_pv &&
-                    !is_in_check &&
-                    !is_giving_check &&
-                    !m.is_capture() &&
-                    !m.is_promotion();
+                    m.is_quiet() &&
+                    depth > 2 &&
+                    moves_count > 3 + (is_pv as usize);
 
-                if lmr_allowed && depth > 2 {
-                    r += 1; // Do the search at a reduced depth
-                    if depth > 4 {
-                        r += depth / 4;
+                if lmr_allowed {
+                    r += LMR[depth as usize][moves_count];
+
+                    if is_pv {
+                        r -= 1;
                     }
-                    // TODO: Reduce more based on moves count
+                    if is_in_check {
+                        r -= 1;
+                    }
+                    if is_giving_check {
+                        r -= 1;
+                    }
                 }
 
-                // Search the other moves with the reduced window
+                r = r.clamp(0, depth - 1);
+
+                // Null Window (NW)
                 score = -self.search_node(-alpha - 1, -alpha, depth - r - 1, ply + 1);
 
                 // LMR re-search
@@ -442,17 +500,21 @@ impl Search for Game {
 
             self.undo_move(m);
 
+            if self.clock.poll(self.nodes_count) {
+                return 0;
+            }
+
             if score > alpha {
                 if score >= beta {
                     // Killer Heuristic (KH / 50 ELO)
-                    let kh_allowed = !m.is_capture();
+                    let kh_allowed = m.is_quiet();
 
                     if kh_allowed {
                         self.moves.add_killer_move(m);
                     }
 
                     // History Heuristic (HH / 20 ELO)
-                    let hh_allowed = !m.is_capture();
+                    let hh_allowed = m.is_quiet();
 
                     if hh_allowed {
                         // 1. Give a bonus to the current move
@@ -479,8 +541,7 @@ impl Search for Game {
             }
         }
 
-        // TODO: could we just use `best_move.is_null()` ?
-        if !has_legal_moves { // End of game
+        if moves_count == 0 { // End of game
             if is_in_check {
                 return -INF + (ply as Score); // Checkmate
             } else {
@@ -514,9 +575,8 @@ impl Search for Game {
             return eval;
         }
 
-        // Delta pruning
-        let delta = 1000; // Queen value
-        if eval < alpha - delta {
+        // Delta Pruning (DP)
+        if eval < alpha - DP_MARGIN {
             return alpha;
         }
 
@@ -566,6 +626,8 @@ impl Search for Game {
         while let Some(m) = self.next_capture() {
             self.make_move(m);
 
+            self.tt.prefetch(self.positions.top().hash);
+
             if self.is_check(side) {
                 self.undo_move(m);
                 continue;
@@ -575,6 +637,10 @@ impl Search for Game {
             let score = -self.quiescence(-beta, -alpha, depth - 1, ply + 1);
 
             self.undo_move(m);
+
+            if self.clock.poll(self.nodes_count) {
+                return 0;
+            }
 
             if score > alpha {
                 if score >= beta {
@@ -627,8 +693,8 @@ impl Search for Game {
     }
 }
 
+#[cfg(feature = "std")]
 impl SearchExt for Game {
-    #[cfg(feature = "std")]
     fn print_debug_init(&self, depth: Depth) {
         println!("# FEN {}", self.to_fen());
         println!("# allocating {} ms to move", self.clock.allocated_time());
@@ -636,14 +702,12 @@ impl SearchExt for Game {
         println!();
     }
 
-    #[cfg(feature = "std")]
     fn print_thinking_init(&self) {
         if self.protocol != Protocol::UCI {
             println!("  {:>3}  {:>5}  {:>6}  {:>9}  {}", "ply", "score", "time", "nodes", "pv");
         }
     }
 
-    #[cfg(feature = "std")]
     fn print_thinking(&mut self, depth: Depth, score: Score, m: PieceMove) {
         self.undo_move(m);
 
@@ -690,10 +754,7 @@ impl SearchExt for Game {
     }
 
     fn get_pv(&mut self, depth: Depth) -> String {
-        #[cfg(feature = "std")]
         let is_san_format = self.protocol != Protocol::UCI;
-        #[cfg(not(feature = "std"))]
-        let is_san_format = false;
 
         if depth == 0 {
             return String::new();
@@ -813,6 +874,13 @@ mod tests {
         assert_eq!(game.perft(1), 42);
         assert_eq!(game.perft(2), 1352);
         assert_eq!(game.perft(3), 53392);
+
+        let fen = "4k2r/7r/8/8/8/8/1B6/6K1 w k - 0 1";
+        game.load_fen(fen).unwrap();
+        assert_eq!(game.perft(1), 12);
+        assert_eq!(game.perft(2), 237);
+        assert_eq!(game.perft(3), 2651);
+        assert_eq!(game.perft(4), 60748);
     }
 
     #[test]

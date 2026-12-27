@@ -36,33 +36,33 @@ pub const QUEEN_MOBILITY:  Score =    21;
 pub const TEMPO:           Score =    11;
 
 lazy_static! {
-    pub static ref PIECE_VALUES: [Score; 14] = {
-        let mut piece_values = [0; 14];
+    pub static ref PT: [Score; 14] = {
+        let mut pt = [0; 14];
 
-        piece_values[PAWN   as usize] = PAWN_VALUE;
-        piece_values[KNIGHT as usize] = KNIGHT_VALUE;
-        piece_values[BISHOP as usize] = BISHOP_VALUE;
-        piece_values[ROOK   as usize] = ROOK_VALUE;
-        piece_values[QUEEN  as usize] = QUEEN_VALUE;
-        piece_values[KING   as usize] = KING_VALUE;
+        pt[PAWN   as usize] = PAWN_VALUE;
+        pt[KNIGHT as usize] = KNIGHT_VALUE;
+        pt[BISHOP as usize] = BISHOP_VALUE;
+        pt[ROOK   as usize] = ROOK_VALUE;
+        pt[QUEEN  as usize] = QUEEN_VALUE;
+        pt[KING   as usize] = KING_VALUE;
 
         for i in 0..7 {
             let j = i * 2;
-            piece_values[j + 1] = piece_values[j];
+            pt[j + 1] = pt[j];
         }
 
-        piece_values
+        pt
     };
 
-    pub static ref MOBILITY: [Score; 14] = {
-        let mut mobility = [0; 14];
+    pub static ref MT: [Score; 14] = {
+        let mut mt = [0; 14];
 
-        mobility[KNIGHT as usize] = KNIGHT_MOBILITY;
-        mobility[BISHOP as usize] = BISHOP_MOBILITY;
-        mobility[ROOK   as usize] = ROOK_MOBILITY;
-        mobility[QUEEN  as usize] = QUEEN_MOBILITY;
+        mt[KNIGHT as usize] = KNIGHT_MOBILITY;
+        mt[BISHOP as usize] = BISHOP_MOBILITY;
+        mt[ROOK   as usize] = ROOK_MOBILITY;
+        mt[QUEEN  as usize] = QUEEN_MOBILITY;
 
-        mobility
+        mt
     };
 }
 
@@ -97,20 +97,24 @@ impl Eval for Game {
         let mut mobility = [0; 2];
         let mut position = [[0; 2]; 2]; // Opening and ending phases
 
+        let mt = &*MT;
+        let pt = &*PT;
+        let pst = &*PST;
+
         for &c in &COLORS {
             for &p in &PIECES {
                 let piece = c | p;
                 let mut pieces = self.bitboards[piece as usize];
                 let n = pieces.count() as Score;
-                material[c as usize] += n * PIECE_VALUES[piece as usize];
+                material[c as usize] += n * pt[piece as usize];
                 if p == BISHOP && n > 1 { // FIXME: Slows eval from 1250ns to 1350ns
                     material[c as usize] += BISHOP_PAIR;
                 }
                 while let Some(square) = pieces.next() {
                     let targets = piece_attacks(piece, square, occupied);
-                    mobility[c as usize] += MOBILITY[p as usize] * targets.count() as Score;
-                    position[c as usize][0] += PST[piece as usize][square as usize][0];
-                    position[c as usize][1] += PST[piece as usize][square as usize][1];
+                    mobility[c as usize] += mt[p as usize] * targets.count() as Score;
+                    position[c as usize][0] += pst[piece as usize][square as usize][0];
+                    position[c as usize][1] += pst[piece as usize][square as usize][1];
                 }
             }
         }
@@ -170,7 +174,7 @@ impl Eval for Game {
             let piece = c | p;
             let pieces = self.bitboards[piece as usize];
             let n = pieces.count() as Score;
-            score += n * PIECE_VALUES[piece as usize];
+            score += n * PT[piece as usize];
 
             /*
             match p { // FIXME: Slows eval from 65 to 130ns
@@ -209,12 +213,12 @@ impl Eval for Game {
         let mut d = 0;
 
         let mut piece = self.board[capture.to() as usize];
-        let mut value = PIECE_VALUES[self.board[sq as usize] as usize];
-        gains[d] = PIECE_VALUES[piece as usize];
+        let mut value = PT[self.board[sq as usize] as usize];
+        gains[d] = PT[piece as usize];
 
         if capture.is_promotion() {
-            value = PIECE_VALUES[capture.promotion_kind() as usize];
-            gains[d] += value - PIECE_VALUES[PAWN as usize];
+            value = PT[capture.promotion_kind() as usize];
+            gains[d] += value - PT[PAWN as usize];
         }
         while sq != OUT {
             d += 1;
@@ -229,10 +233,10 @@ impl Eval for Game {
 
             if sq != OUT {
                 piece = self.board[sq as usize];
-                value = PIECE_VALUES[piece as usize];
+                value = PT[piece as usize];
 
                 if piece.is_pawn() && capture.to().flip(side).rank() == RANK_8 as u8 {
-                    value = PIECE_VALUES[QUEEN as usize];
+                    value = PT[QUEEN as usize];
                 }
             }
         }

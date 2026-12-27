@@ -2,6 +2,7 @@ use std::prelude::v1::*;
 use std::mem;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
+use branches::prefetch_read_data;
 
 use crate::common::*;
 use crate::piece_move::PieceMove;
@@ -37,17 +38,23 @@ impl TranspositionTable {
 
     pub fn with_memory(memory: usize) -> TranspositionTable {
         let capacity = memory / mem::size_of::<Transposition>();
-
         TranspositionTable::with_capacity(capacity)
     }
 
-    pub fn get(&mut self, hash: u64) -> Option<&Transposition> {
+    pub fn prefetch(&self, hash: u64) {
+        let h = self.entries.get();
+        let n = self.len() as u64;
+        let k = (hash % n) as usize;
+        prefetch_read_data::<_, 0>(&h[k]);
+    }
+
+    pub fn get(&mut self, hash: u64) -> Option<Transposition> {
         self.stats_lookups += 1;
 
         let h = self.entries.get();
         let n = self.len() as u64;
-        let k = (hash % n) as usize; // TODO: hash & (n - 1)
-        let t = &h[k]; // TODO: use get_unchecked?
+        let k = (hash % n) as usize;
+        let t = h[k].clone();
 
         // TODO: how faster would it be to just also return null move?
         if t.best_move().is_null() {
@@ -70,9 +77,9 @@ impl TranspositionTable {
         let n = self.len() as u64;
         let k = (hash % n) as usize;
 
-        // Always replace entries from previous searches (entry.age < age)
-        // but use depth preferred replacement strategy for the current search.
-        if age > h[k].age() || (age == 0 && h[k].age() > 0) || depth >= h[k].depth() {
+        // Always replace entries from previous searches and use depth preferred
+        // replacement strategy for the current search.
+        if age != h[k].age() || depth >= h[k].depth() {
             h[k].store(hash, depth, score, best_move, bound, age);
             self.stats_inserts += 1;
         }
@@ -99,8 +106,11 @@ impl TranspositionTable {
         self.stats_collisions = 0;
     }
 
+    #[inline]
     pub fn len(&self) -> usize {
-        self.entries.get().len()
+        let len = self.entries.get().len();
+        assert!(len.is_power_of_two()); // Optimize later modulo operations
+        len
     }
 
     pub fn memory(&self) -> usize {
