@@ -874,6 +874,13 @@ mod tests {
         assert_eq!(game.perft(1), 42);
         assert_eq!(game.perft(2), 1352);
         assert_eq!(game.perft(3), 53392);
+
+        let fen = "4k2r/7r/8/8/8/8/1B6/6K1 w k - 0 1";
+        game.load_fen(fen).unwrap();
+        assert_eq!(game.perft(1), 12);
+        assert_eq!(game.perft(2), 237);
+        assert_eq!(game.perft(3), 2651);
+        assert_eq!(game.perft(4), 60748);
     }
 
     #[test]
