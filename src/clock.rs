@@ -70,7 +70,7 @@ impl Clock {
 
     pub fn allocated_time(&self) -> u64 {
         let moves = self.moves_remaining as u64;
-        let time = self.time_remaining + moves * self.time_increment as u64;
+        let time = self.time_remaining + (moves - 1) * self.time_increment as u64;
         time / moves
     }
 
@@ -96,5 +96,18 @@ impl Clock {
         }
 
         self.is_finished.load(Ordering::Relaxed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_allocated_time() {
+        let mut clock = Clock::new(0, 2000);
+        clock.set_time_increment(2000);
+        clock.start(1);
+        assert_eq!(clock.allocated_time(), 2000);
     }
 }
