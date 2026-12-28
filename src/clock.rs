@@ -2,6 +2,9 @@ use std::prelude::v1::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+const INTERVAL: u64 = 100;
+const OVERHEAD: u64 = 25;
+
 #[cfg(feature = "std")]
 fn default_system_time() -> u128 {
     use std::time::SystemTime;
@@ -16,7 +19,6 @@ fn default_system_time() -> u128 {
 #[derive(Clone)]
 pub struct Clock {
     pub system_time: Arc<dyn Fn() -> u128 + Send + Sync + 'static>,
-    pub polling_nodes_count: u64,
     pub started_at: u128,
     moves_level: u16,
     moves_remaining: u16,
@@ -31,7 +33,6 @@ impl Clock {
         let system_time = Arc::new(default_system_time);
         Clock {
             system_time: system_time,
-            polling_nodes_count: 100,
             started_at: 0,
             moves_level: moves,
             moves_remaining: moves,
@@ -79,18 +80,9 @@ impl Clock {
     }
 
     pub fn poll(&mut self, nodes_count: u64) -> bool {
-        // We do the real computation only every `polling_nodes_count` nodes
-        // TODO: do we need this?
-        if nodes_count - self.last_nodes_count > self.polling_nodes_count {
+        if nodes_count > self.last_nodes_count + INTERVAL {
             self.last_nodes_count = nodes_count;
-
-            // A certain amount of time pass between two polls,
-            // and after the end of the search.
-            let time_between_polls = self.polling_nodes_count / 4;
-            let time_to_play = 25;
-            let delta = time_between_polls + time_to_play;
-
-            if delta + self.elapsed_time() > self.allocated_time() {
+            if self.elapsed_time() + OVERHEAD > self.allocated_time() {
                 self.is_finished.store(true, Ordering::Relaxed);
             }
         }

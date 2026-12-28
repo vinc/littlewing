@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Improve clock poll (#175)
 - Fix time increment (#174)
 - Fix fifty-move rule (#173)
 - Fix static exchange evaluation (#124)
