@@ -61,6 +61,7 @@ impl XBoard {
     }
 
     fn cmd_new(&mut self) {
+        self.force = false;
         self.max_depth = (MAX_PLY - 10) as Depth;
         self.game.clear();
         self.game.tt.clear();
