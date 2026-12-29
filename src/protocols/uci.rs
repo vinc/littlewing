@@ -161,6 +161,7 @@ impl UCI {
                 "movetime" if i + 1 < n => {
                     i += 1;
                     time = args[i].parse().unwrap();
+                    moves = 1;
                 },
                 "movestogo" if i + 1 < n => {
                     i += 1;
