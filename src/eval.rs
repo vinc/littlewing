@@ -8,7 +8,7 @@ use crate::common::*;
 use crate::attack::Attack;
 use crate::attack::piece_attacks;
 use crate::bitboard::{Bitboard, BitboardExt, BitboardIterator};
-use crate::bitboard::filefill;
+use crate::bitboard::{downfill, filefill, upfill};
 use crate::game::Game;
 use crate::piece_move::PieceMove;
 use crate::piece_square_table::PST;
@@ -67,46 +67,6 @@ lazy_static! {
 
         mt
     };
-
-    pub static ref PASSED_PAWN_MASKS: [[Bitboard; 64]; 2] = {
-        let mut masks = [[0; 64]; 2];
-
-        for sq in 0..64 {
-            let file = sq % 8;
-            let rank = sq / 8;
-
-            // Look above for white
-            let mut mask = 0;
-            for r in (rank + 1)..8 {
-                // Left file
-                if file > 0 {
-                    mask |= 1 << (r * 8 + file - 1);
-                }
-                // Same file
-                mask |= 1 << (r * 8 + file);
-                // Right file
-                if file < 7 {
-                    mask |= 1 << (r * 8 + file + 1);
-                }
-            }
-            masks[WHITE as usize][sq] = mask;
-
-            // Look below for black
-            let mut mask = 0;
-            for r in 0..rank {
-                if file > 0 {
-                    mask |= 1 << (r * 8 + file - 1);
-                }
-                mask |= 1 << (r * 8 + file);
-                if file < 7 {
-                    mask |= 1 << (r * 8 + file + 1);
-                }
-            }
-            masks[BLACK as usize][sq] = mask;
-        }
-
-        masks
-    };
 }
 
 /// Evaluation algorithms
@@ -158,18 +118,17 @@ impl Eval for Game {
                     mobility[c as usize] += mt[p as usize] * targets.count() as Score;
                     position[c as usize][0] += pst[piece as usize][square as usize][0];
                     position[c as usize][1] += pst[piece as usize][square as usize][1];
-
-                    if p == PAWN {
-                        // Passed pawn
-                        let enemy_pawns = self.bitboards[(c ^ 1 | PAWN) as usize];
-                        let mask = PASSED_PAWN_MASKS[c as usize][square as usize];
-                        if mask & enemy_pawns == 0 {
-                            let rank = square.flip(c).rank() as usize;
-                            position[c as usize][0] += PASSED_PAWN_OPENING[rank];
-                            position[c as usize][1] += PASSED_PAWN_ENDGAME[rank];
-                        }
-                    }
                 }
+            }
+
+            // Passed pawns
+            let pawns = self.bitboards[(c | PAWN) as usize];
+            let opponent_pawns = self.bitboards[(c ^ 1 | PAWN) as usize];
+            let mut passed = passed_pawns(pawns, opponent_pawns, c);
+            while let Some(square) = passed.next() {
+                let rank = square.flip(c).rank() as usize;
+                position[c as usize][0] += PASSED_PAWN_OPENING[rank];
+                position[c as usize][1] += PASSED_PAWN_ENDGAME[rank];
             }
         }
 
@@ -359,6 +318,17 @@ fn half_open_files(pawns: Bitboard, opponent_pawns: Bitboard) -> Bitboard {
     !filefill(pawns) ^ open_files(pawns, opponent_pawns)
 }
 
+fn passed_pawns(pawns: Bitboard, opponent_pawns: Bitboard, side: Color) -> Bitboard {
+    let files = if side == WHITE {
+        downfill(opponent_pawns >> 8)
+    } else {
+        upfill(opponent_pawns << 8)
+    };
+    let left_files = (files & !FILE_A) >> 1;
+    let right_files = (files & !FILE_H) << 1;
+    pawns & !(files | left_files | right_files)
+}
+
 #[cfg(test)]
 mod tests {
     use crate::color::*;
@@ -532,6 +502,30 @@ mod tests {
         assert_eq!(white_pawns.count(), 2);
         assert_eq!((black_pawns & white_half_open_files).count(), 0);
         assert_eq!((white_pawns & black_half_open_files).count(), 1);
+    }
+
+    #[test]
+    fn test_passed_pawns() {
+        let mut game = Game::new();
+
+        let list = [
+            ("4k3/8/8/8/8/8/PPPPPPPP/4K3 w - - 0 1", 8, 0),
+            ("4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1", 0, 0),
+            ("4k3/3p4/8/8/3P4/8/8/4K3 w - - 0 1", 0, 0), // Same file
+            ("4k3/3p4/8/8/2P5/8/8/4K3 w - - 0 1", 0, 0), // Left file
+            ("4k3/3p4/8/8/4P3/8/8/4K3 w - - 0 1", 0, 0), // Right file
+            ("4k3/8/8/3pP3/8/8/8/4K3 w - - 0 1", 1, 1), // Same rank
+            ("4k3/8/p7/8/7P/8/8/4K3 w - - 0 1", 1, 1), // No wrap around
+            ("4k3/8/7p/8/P7/8/8/4K3 w - - 0 1", 1, 1), // No wrap around
+        ];
+
+        for (fen, white, black) in list {
+            game.load_fen(fen).unwrap();
+            let white_pawns = game.bitboards[WHITE_PAWN as usize];
+            let black_pawns = game.bitboards[BLACK_PAWN as usize];
+            assert_eq!(passed_pawns(white_pawns, black_pawns, WHITE).count(), white, "{}", fen);
+            assert_eq!(passed_pawns(black_pawns, white_pawns, BLACK).count(), black, "{}", fen);
+        }
     }
 
     #[test]
