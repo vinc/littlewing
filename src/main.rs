@@ -1,11 +1,13 @@
 extern crate littlewing;
-extern crate getopts;
 extern crate atty;
+extern crate enable_ansi_support;
+extern crate getopts;
 
 use std::prelude::v1::*;
 use std::env;
 
 use atty::Stream;
+use enable_ansi_support::enable_ansi_support;
 use getopts::Options;
 
 use littlewing::protocols::cli::CLI;
@@ -41,7 +43,7 @@ fn print_banner(mut board: String) {
 fn main() {
     let mut cli = CLI::new();
 
-    if !atty::is(Stream::Stdout) {
+    if !atty::is(Stream::Stdout) || enable_ansi_support().is_err() {
         colorize(false);
     }
 
