@@ -169,7 +169,7 @@ impl UCI {
                 },
                 "depth" if i + 1 < n => {
                     i += 1;
-                    self.max_depth = args[1].parse::<Depth>().unwrap() + 1;
+                    self.max_depth = args[i].parse::<Depth>().unwrap() + 1;
                     if time == 0 {
                         time = u64::MAX;
                     }

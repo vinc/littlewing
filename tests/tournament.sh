@@ -35,7 +35,7 @@ else
     -resign movecount=3 score=600 -draw movenumber=40 movecount=8 score=20 \
     -openings file=8moves_v3.pgn format=pgn order=random \
     -ratinginterval 20 -pgnout "$F" -recover \
-    -engine cmd="littlewing" proto=xboard name="Little Wing (UCI)" \
+    -engine cmd="littlewing" proto=uci name="Little Wing (UCI)" \
     -engine cmd="achillees" proto=uci name="Achillees 1.0" \
     -engine cmd="akimbo" proto=uci name="Akimbo 0.3.0" \
     -engine cmd="cadabra" proto=uci name="Cadabra 2.0.1" \
