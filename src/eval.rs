@@ -8,7 +8,7 @@ use crate::common::*;
 use crate::attack::Attack;
 use crate::attack::piece_attacks;
 use crate::bitboard::{Bitboard, BitboardExt, BitboardIterator};
-use crate::bitboard::filefill;
+use crate::bitboard::{downfill, filefill, upfill};
 use crate::game::Game;
 use crate::piece_move::PieceMove;
 use crate::piece_square_table::PST;
@@ -34,6 +34,9 @@ pub const ROOK_MOBILITY:   Score =    39;
 pub const QUEEN_MOBILITY:  Score =    21;
 
 pub const TEMPO:           Score =    11;
+
+pub const PASSED_PAWN_OPENING: [Score; 8] = [0, 5, 5, 15, 30, 50, 80, 0];
+pub const PASSED_PAWN_ENDGAME: [Score; 8] = [0, 10, 10, 30, 60, 100, 150, 0];
 
 lazy_static! {
     pub static ref PT: [Score; 14] = {
@@ -117,6 +120,16 @@ impl Eval for Game {
                     position[c as usize][1] += pst[piece as usize][square as usize][1];
                 }
             }
+
+            // Passed pawns
+            let pawns = self.bitboards[(c | PAWN) as usize];
+            let opponent_pawns = self.bitboards[(c ^ 1 | PAWN) as usize];
+            let mut passed = passed_pawns(pawns, opponent_pawns, c);
+            while let Some(square) = passed.next() {
+                let rank = square.flip(c).rank() as usize;
+                position[c as usize][0] += PASSED_PAWN_OPENING[rank];
+                position[c as usize][1] += PASSED_PAWN_ENDGAME[rank];
+            }
         }
 
         let mut position_score = 0;
@@ -128,17 +141,17 @@ impl Eval for Game {
         // based on the number of pieces on the board
         let x0 = 32; // Max
         let x1 = 2; // Min
-        let x = occupied.count() as Score; // Current
+        let x = occupied.count() as i32; // Current
 
-        let y0 = position[c][0];
-        let y1 = position[c][1];
-        position_score += (y0 * (x1 - x) + y1 * (x - x0)) / (x1 - x0);
+        let y0 = position[c][0] as i32;
+        let y1 = position[c][1] as i32;
+        position_score += ((y0 * (x1 - x) + y1 * (x - x0)) / (x1 - x0)) as Score;
         material_score += material[c];
         mobility_score += mobility[c] / 10;
 
-        let y0 = position[c ^ 1][0];
-        let y1 = position[c ^ 1][1];
-        position_score -= (y0 * (x1 - x) + y1 * (x - x0)) / (x1 - x0);
+        let y0 = position[c ^ 1][0] as i32;
+        let y1 = position[c ^ 1][1] as i32;
+        position_score -= ((y0 * (x1 - x) + y1 * (x - x0)) / (x1 - x0)) as Score;
         material_score -= material[c ^ 1];
         mobility_score -= mobility[c ^ 1] / 10;
 
@@ -303,6 +316,17 @@ fn open_files(white_pawns: Bitboard, black_pawns: Bitboard) -> Bitboard {
 #[allow(dead_code)]
 fn half_open_files(pawns: Bitboard, opponent_pawns: Bitboard) -> Bitboard {
     !filefill(pawns) ^ open_files(pawns, opponent_pawns)
+}
+
+fn passed_pawns(pawns: Bitboard, opponent_pawns: Bitboard, side: Color) -> Bitboard {
+    let files = if side == WHITE {
+        downfill(opponent_pawns >> 8)
+    } else {
+        upfill(opponent_pawns << 8)
+    };
+    let left_files = (files & !FILE_A) >> 1;
+    let right_files = (files & !FILE_H) << 1;
+    pawns & !(files | left_files | right_files)
 }
 
 #[cfg(test)]
@@ -478,5 +502,40 @@ mod tests {
         assert_eq!(white_pawns.count(), 2);
         assert_eq!((black_pawns & white_half_open_files).count(), 0);
         assert_eq!((white_pawns & black_half_open_files).count(), 1);
+    }
+
+    #[test]
+    fn test_passed_pawns() {
+        let mut game = Game::new();
+
+        let list = [
+            ("4k3/8/8/8/8/8/PPPPPPPP/4K3 w - - 0 1", 8, 0),
+            ("4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1", 0, 0),
+            ("4k3/3p4/8/8/3P4/8/8/4K3 w - - 0 1", 0, 0), // Same file
+            ("4k3/3p4/8/8/2P5/8/8/4K3 w - - 0 1", 0, 0), // Left file
+            ("4k3/3p4/8/8/4P3/8/8/4K3 w - - 0 1", 0, 0), // Right file
+            ("4k3/8/8/3pP3/8/8/8/4K3 w - - 0 1", 1, 1), // Same rank
+            ("4k3/8/p7/8/7P/8/8/4K3 w - - 0 1", 1, 1), // No wrap around
+            ("4k3/8/7p/8/P7/8/8/4K3 w - - 0 1", 1, 1), // No wrap around
+        ];
+
+        for (fen, white, black) in list {
+            game.load_fen(fen).unwrap();
+            let white_pawns = game.bitboards[WHITE_PAWN as usize];
+            let black_pawns = game.bitboards[BLACK_PAWN as usize];
+            assert_eq!(passed_pawns(white_pawns, black_pawns, WHITE).count(), white, "{}", fen);
+            assert_eq!(passed_pawns(black_pawns, white_pawns, BLACK).count(), black, "{}", fen);
+        }
+    }
+
+    #[test]
+    fn test_score_overflow() {
+        let mut game = Game::new();
+
+        game.load_fen("8/PPPPPPPP/8/8/4k3/8/8/4K3 w - - 0 1").unwrap();
+        assert!(game.eval() > 8 * PAWN_VALUE);
+
+        game.load_fen("8/PPPPPPPP/8/8/4k3/8/8/4K3 b - - 0 1").unwrap();
+        assert!(game.eval() < -8 * PAWN_VALUE);
     }
 }
