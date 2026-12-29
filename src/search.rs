@@ -24,9 +24,10 @@ use crate::piece_move_notation::PieceMoveNotation;
 #[cfg(feature = "std")]
 use crate::protocols::Protocol;
 
+const DP_MARGIN: Score = 1000;
 const RFP_MARGIN: Score = 75;
 const RFP_IMPROV: Score = 20;
-//const NMP_IMPROV: Score = 25;
+const FP_MARGIN: Score = 50;
 const LMR_MIN: Score = 75;
 const LMR_DIV: Score = 250;
 
@@ -137,7 +138,7 @@ impl Search for Game {
                     clone.is_debug = false;
                 }
 
-                let min_depth = depths.start; // TODO: + i as usize;
+                let min_depth = depths.start;
                 let max_depth = depths.end;
 
                 let builder = thread::Builder::new().
@@ -210,10 +211,10 @@ impl Search for Game {
                 }
             }
 
-            let mut has_legal_moves = false;
+            let mut moves_count = 0;
             while let Some(m) = self.next_move() {
                 if self.clock.poll(self.nodes_count) {
-                    break; // Discard search at this depth if time is out (TODO?)
+                    break;
                 }
 
                 self.make_move(m);
@@ -222,18 +223,34 @@ impl Search for Game {
                     self.undo_move(m);
                     continue;
                 }
-                has_legal_moves = true;
+
+                moves_count += 1;
                 self.nodes_count += 1;
 
-                let score = -self.search_node(-beta, -alpha, depth - 1, ply + 1);
+                // Null Window (NW)
+                let mut score = alpha + 1;
+                if moves_count > 1 {
+                    score = -self.search_node(-alpha - 1, -alpha, depth - 1, ply + 1);
+                }
+                if score > alpha {
+                    score = -self.search_node(-beta, -alpha, depth - 1, ply + 1);
+                }
+
+                if self.clock.poll(self.nodes_count) {
+                    if best_move.is_null() && best_moves[depth as usize].is_null() {
+                        best_moves[depth as usize] = m;
+                    }
+                    self.undo_move(m);
+                    break;
+                }
 
                 if score > alpha {
-                    if self.is_search_verbose && !self.clock.poll(self.nodes_count) {
+                    if self.is_search_verbose {
                         // TODO: skip the first thousand nodes to gain time?
 
                         self.tt.set(hash, depth, score, m, Bound::Exact);
 
-                        // Get the PV line from the TT.
+                        // Get the PV line from the TT
                         #[cfg(feature = "std")]
                         self.print_thinking(depth, score, m);
                     }
@@ -241,11 +258,12 @@ impl Search for Game {
                     best_scores[depth as usize] = score;
                     best_moves[depth as usize] = m;
                 }
+
                 self.undo_move(m);
             }
 
             // Save the best move
-            if !best_moves[depth as usize].is_null() && (depth == 1 || !self.clock.poll(self.nodes_count)) {
+            if !best_moves[depth as usize].is_null() {
                 best_move = best_moves[depth as usize];
                 best_score = best_scores[depth as usize];
 
@@ -253,7 +271,7 @@ impl Search for Game {
             }
 
             // No need to iterate if there's no legal moves to play
-            if !has_legal_moves {
+            if moves_count == 0 {
                 break;
             }
         }
@@ -289,6 +307,14 @@ impl Search for Game {
         let side = self.side();
         let is_in_check = self.is_check(side);
 
+        // Detect draw by threefold repetitions and fifty-move rule
+        if self.positions.is_draw() {
+            if is_in_check && self.is_mate() {
+                return -INF + ply as Score;
+            }
+            return 0;
+        }
+
         // Check Extension (CE)
         if is_in_check {
             depth += 1;
@@ -296,11 +322,6 @@ impl Search for Game {
 
         if depth == 0 {
             return self.quiescence(alpha, beta, depth - 1, ply + 1);
-        }
-
-        // Detect draw by threefold repetitions and fifty-moves rule
-        if self.positions.is_draw() {
-            return 0;
         }
 
         let hash = self.positions.top().hash;
@@ -361,13 +382,12 @@ impl Search for Game {
         }
 
         // Null Move Pruning (NMP / 95 ELO)
-        // let nmp_improv = NMP_IMPROV * is_improving as Score;
         let nmp_allowed =
             !is_pv &&
             !is_in_check &&
             !is_null_move &&
             !is_pawn_ending &&
-            eval >= beta; // - nmp_improv;
+            eval >= beta;
 
         if nmp_allowed {
             let r = (3 + depth / 4).clamp(0, depth - 1);
@@ -438,7 +458,7 @@ impl Search for Game {
                     m.is_quiet();
 
                 if fp_allowed && depth < 6 {
-                    let margin = 50 * depth as Score;
+                    let margin = (FP_MARGIN as Score) * (depth as Score);
                     if eval + margin < alpha {
                         self.undo_move(m);
                         continue;
@@ -467,7 +487,7 @@ impl Search for Game {
 
                 r = r.clamp(0, depth - 1);
 
-                // Search the other moves with the reduced window
+                // Null Window (NW)
                 score = -self.search_node(-alpha - 1, -alpha, depth - r - 1, ply + 1);
 
                 // LMR re-search
@@ -482,6 +502,10 @@ impl Search for Game {
             }
 
             self.undo_move(m);
+
+            if self.clock.poll(self.nodes_count) {
+                return 0;
+            }
 
             if score > alpha {
                 if score >= beta {
@@ -554,9 +578,8 @@ impl Search for Game {
             return eval;
         }
 
-        // Delta pruning
-        let delta = 1000; // Queen value
-        if eval < alpha - delta {
+        // Delta Pruning (DP)
+        if eval < alpha - DP_MARGIN {
             return alpha;
         }
 
@@ -617,6 +640,10 @@ impl Search for Game {
             let score = -self.quiescence(-beta, -alpha, depth - 1, ply + 1);
 
             self.undo_move(m);
+
+            if self.clock.poll(self.nodes_count) {
+                return 0;
+            }
 
             if score > alpha {
                 if score >= beta {
@@ -850,6 +877,13 @@ mod tests {
         assert_eq!(game.perft(1), 42);
         assert_eq!(game.perft(2), 1352);
         assert_eq!(game.perft(3), 53392);
+
+        let fen = "4k2r/7r/8/8/8/8/1B6/6K1 w k - 0 1";
+        game.load_fen(fen).unwrap();
+        assert_eq!(game.perft(1), 12);
+        assert_eq!(game.perft(2), 237);
+        assert_eq!(game.perft(3), 2651);
+        assert_eq!(game.perft(4), 60748);
     }
 
     #[test]
@@ -909,7 +943,7 @@ mod tests {
         let alpha = -INF;
         let beta = INF;
 
-        for depth in 1..5 {
+        for depth in 0..5 {
             let score = game.search_node(alpha, beta, depth, ply + 1);
             assert_eq!(score, 0);
         }
@@ -931,6 +965,31 @@ mod tests {
         for depth in 1..5 {
             let score = game.search_node(alpha, beta, depth, ply + 1);
             assert_eq!(score, 0);
+        }
+    }
+
+    #[test]
+    fn test_mate_with_fifty_move_rule() {
+        let fens = [
+            "7k/8/6K1/8/8/8/8/R7 w - - 98 90",
+            "7k/8/6K1/8/8/8/8/R7 w - - 99 90"
+        ];
+
+        for fen in fens {
+            let mut game = Game::from_fen(fen).unwrap();
+
+            game.nodes_count = 0;
+            game.clock = Clock::new(1, 5 * 1000); // 5 seconds
+            game.clock.start(game.positions.len());
+
+            let ply = 0;
+            let alpha = -INF;
+            let beta = INF;
+
+            for depth in 1..5 {
+                let score = game.search_node(alpha, beta, depth, ply + 1);
+                assert_eq!(score, INF - 2);
+            }
         }
     }
 

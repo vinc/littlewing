@@ -9,6 +9,7 @@ C="$(($(getconf _NPROCESSORS_ONLN) - 1))"
 case "$T" in
   "stc") TC="10+0.1"; H="16" ;;
   "ltc") TC="60+0.6"; H="128" ;;
+  "vltc") TC="120+1.2"; H="256" ;;
   *) exit ;;
 esac
 
@@ -25,8 +26,8 @@ if [ "$N" = "sprt" ]; then
     -resign movecount=3 score=400 -draw movenumber=40 movecount=8 score=10 \
     -openings file=8moves_v3.pgn format=pgn order=random \
     -ratinginterval 20 -pgnout file="$F" -recover \
-    -engine cmd="littlewing-new" proto=uci name="Little Wing 0.7.0-new" \
-    -engine cmd="littlewing-old" proto=uci name="Little Wing 0.7.0-old" \
+    -engine cmd="littlewing-new" proto=uci name="Little Wing (new)" \
+    -engine cmd="littlewing-old" proto=uci name="Little Wing (old)" \
     -each tc="$TC" option.Hash="$H"
 else
   # Usage: sh tournament.sh <number> {short|long}

@@ -106,8 +106,11 @@ impl TranspositionTable {
         self.stats_collisions = 0;
     }
 
+    #[inline]
     pub fn len(&self) -> usize {
-        self.entries.get().len()
+        let len = self.entries.get().len();
+        assert!(len.is_power_of_two()); // Optimize later modulo operations
+        len
     }
 
     pub fn memory(&self) -> usize {

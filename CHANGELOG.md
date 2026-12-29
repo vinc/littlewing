@@ -1,7 +1,32 @@
 # Changelog
 
 ## Unreleased
+- Improve clock poll (#175)
+- Fix time increment (#174)
+- Fix fifty-move rule (#173)
+- Fix static exchange evaluation (#124)
+- Fix castling rights after rook capture (#172)
+- Optimize modulo in TT (#171)
+- Use ref to eval tables (#170)
+- Add null window to root search (#169)
+- Keep best move from aborted search (#168)
+- Discard aborted search score (#167)
+
+## 0.8.1 (2026-10-17)
+### Added
+- Add PEXT bitboards (#141)
+- Add binaries workflow to GitHub Actions (#150)
+### Changed
+- Reduce default TT size from 8 to 1 MB (#156)
+- Enable lazy_static in no_std (#155)
+- Use Box for PieceMoveList in Game to reduce stack usage (#154)
+### Bumped
+- Update rustyline requirement from 15.0.0 to 18.0.1 (#151)
+- Update rustyline-derive requirement from 0.11.1 to 0.12.0 (#152)
+
+## 0.8.0 (2026-03-03)
 ### Fixed
+- Fix insertion sort in movegen (#143)
 - Do check before search in root (#131)
 - Fix internal iterative deepening (#130)
 - Fix UCI issue with PV after draw (#112)
@@ -9,9 +34,21 @@
 - Fix std (#100)
 - Fix clippy warnings (#99)
 ### Added
+- Add TT prefetch (#145)
+- Add check extension (#142)
+- Add history heuristic (#128)
+- Add improving heuristic (#139)
+- Add libm to compute log in no_std (#146)
+- Add noisy/quiet moves (#144)
+- Add reverse futility pruning (#135)
+- Add tempo to eval (#127)
 - Add automated tuning (#122)
 - Add depth command (#101)
 ### Changed
+- Reduce futility pruning margin (#138)
+- Refactor transposition table (#137)
+- Update LMR (#140)
+- Update eval params (#133)
 - Replace Bencher by Criterion (#123)
 - Improve UCI support (#114)
 - Use safe lockless transposition table (#113)
@@ -29,7 +66,7 @@
 - Update rustyline-derive requirement from 0.7.0 to 0.8.0 (#106)
 - Update crates (#96)
 
-### 0.7.0 (2021-08-21)
+## 0.7.0 (2021-08-21)
 ### Fixed
 - Fix getopts parsing (#75)
 ### Added
