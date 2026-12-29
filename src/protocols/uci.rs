@@ -178,6 +178,11 @@ impl UCI {
             }
             i += 1;
         }
+
+        if moves > 0 {
+            moves += ((self.game.positions.len() - 1) / 2) as u16;
+        }
+
         self.game.clock = Clock::new(moves, time);
         self.game.clock.set_time_increment(time_increment);
         self.print_bestmove.store(true, Ordering::Relaxed);
