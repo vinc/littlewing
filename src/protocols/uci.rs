@@ -120,6 +120,8 @@ impl UCI {
 
     fn cmd_go(&mut self, args: &[&str]) {
         self.abort_search();
+
+        self.max_depth = (MAX_PLY - 10) as Depth;
         let side = self.game.side();
         let mut moves = 0;
         let mut time = 0;
@@ -162,6 +164,13 @@ impl UCI {
                 "movestogo" if i + 1 < n => {
                     i += 1;
                     moves = args[i].parse().unwrap();
+                },
+                "depth" if i + 1 < n => {
+                    i += 1;
+                    self.max_depth = args[1].parse::<Depth>().unwrap() + 1;
+                    if time == 0 {
+                        time = u64::MAX;
+                    }
                 },
                 _ => {}
             }
