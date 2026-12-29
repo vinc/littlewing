@@ -121,7 +121,9 @@ impl Search for Game {
         }
 
         if n == 0 {
-            return self.search_root(depths);
+            let res = self.search_root(depths);
+            self.clock.reset();
+            return res;
         }
 
         #[cfg(not(feature = "std"))]
@@ -154,6 +156,7 @@ impl Search for Game {
             for child in children {
                 res.push(child.join().unwrap());
             }
+            self.clock.reset();
 
             res[0] // best move found by the first thread
         }
@@ -213,7 +216,7 @@ impl Search for Game {
 
             let mut moves_count = 0;
             while let Some(m) = self.next_move() {
-                if self.clock.poll(self.nodes_count) {
+                if self.clock.poll(self.nodes_count) && !best_move.is_null() {
                     break;
                 }
 
@@ -237,10 +240,10 @@ impl Search for Game {
                 }
 
                 if self.clock.poll(self.nodes_count) {
-                    if best_move.is_null() && best_moves[depth as usize].is_null() {
-                        best_moves[depth as usize] = m;
-                    }
                     self.undo_move(m);
+                    if best_move.is_null() && best_moves[depth as usize].is_null() {
+                        return Some(m);
+                    }
                     break;
                 }
 

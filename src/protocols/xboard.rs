@@ -31,9 +31,8 @@ impl XBoard {
     pub fn run(&mut self) {
         self.game.protocol = Protocol::XBoard;
         println!(""); // Acknowledge XBoard mode
-        loop {
-            let mut line = String::new();
-            io::stdin().read_line(&mut line).unwrap();
+        for line in io::stdin().lines() {
+            let line = line.unwrap();
             let args: Vec<&str> = line.trim().split(' ').collect();
             match args[0] {
                 "quit"     => break,
@@ -62,6 +61,7 @@ impl XBoard {
     }
 
     fn cmd_new(&mut self) {
+        self.force = false;
         self.max_depth = (MAX_PLY - 10) as Depth;
         self.game.clear();
         self.game.tt.clear();
@@ -134,7 +134,7 @@ impl XBoard {
         };
         self.game.clock = Clock::new(moves, time * 1000);
 
-        let time_increment = (args[3].parse().unwrap_or(0.0) * 1000.0) as u16;
+        let time_increment = (args[3].parse().unwrap_or(0.0) * 1000.0) as u64;
         self.game.clock.set_time_increment(time_increment);
     }
 

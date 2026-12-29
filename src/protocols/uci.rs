@@ -38,10 +38,9 @@ impl UCI {
         self.game.protocol = Protocol::UCI;
         self.game.is_search_verbose = true;
         self.cmd_uci();
-        loop {
-            let mut cmd = String::new();
-            io::stdin().read_line(&mut cmd).unwrap();
-            let args: Vec<&str> = cmd.trim().split(' ').collect();
+        for line in io::stdin().lines() {
+            let line = line.unwrap();
+            let args: Vec<&str> = line.trim().split(' ').collect();
             match args[0] {
                 "quit"       => break,
                 "uci"        => self.cmd_uci(),
@@ -59,10 +58,11 @@ impl UCI {
     }
 
     fn cmd_uci(&mut self) {
+        let hash = TT_SIZE >> 20;
         println!("id name {}", version());
         println!("id author Vincent Ollivier");
         println!("option name Threads type spin default 1 min 1 max 64");
-        println!("option name Hash type spin default 8 min 1 max 16384");
+        println!("option name Hash type spin default {} min 1 max 16384", hash);
         println!("uciok");
     }
 
@@ -83,8 +83,8 @@ impl UCI {
                             self.game.threads_count = args[i].parse().unwrap();
                         },
                         "Hash" => {
-                            let size = args[i].parse::<usize>().unwrap(); // MB
-                            self.game.tt_resize(size << 20);
+                            let hash = args[i].parse::<usize>().unwrap() << 20;
+                            self.game.tt_resize(hash);
                         },
                         _ => {}
                     }
@@ -121,6 +121,8 @@ impl UCI {
 
     fn cmd_go(&mut self, args: &[&str]) {
         self.abort_search();
+
+        self.max_depth = (MAX_PLY - 10) as Depth;
         let side = self.game.side();
         let mut moves = 0;
         let mut time = 0;
@@ -159,15 +161,28 @@ impl UCI {
                 "movetime" if i + 1 < n => {
                     i += 1;
                     time = args[i].parse().unwrap();
+                    moves = 1;
                 },
                 "movestogo" if i + 1 < n => {
                     i += 1;
                     moves = args[i].parse().unwrap();
                 },
+                "depth" if i + 1 < n => {
+                    i += 1;
+                    self.max_depth = args[i].parse::<Depth>().unwrap() + 1;
+                    if time == 0 {
+                        time = u64::MAX;
+                    }
+                },
                 _ => {}
             }
             i += 1;
         }
+
+        if moves > 0 {
+            moves += ((self.game.positions.len() - 1) / 2) as u16;
+        }
+
         self.game.clock = Clock::new(moves, time);
         self.game.clock.set_time_increment(time_increment);
         self.print_bestmove.store(true, Ordering::Relaxed);

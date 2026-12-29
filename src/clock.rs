@@ -23,7 +23,7 @@ pub struct Clock {
     moves_level: u16,
     moves_remaining: u16,
     time_remaining: u64,
-    time_increment: u16,
+    time_increment: u64,
     last_nodes_count: u64,
     is_finished: Arc<AtomicBool>,
 }
@@ -44,7 +44,6 @@ impl Clock {
     }
 
     pub fn start(&mut self, ply: usize) {
-        self.is_finished.store(false, Ordering::Relaxed);
         self.last_nodes_count = 0;
         self.started_at = (self.system_time)();
 
@@ -61,11 +60,15 @@ impl Clock {
         self.is_finished.store(true, Ordering::Relaxed);
     }
 
+    pub fn reset(&mut self) {
+        self.is_finished.store(false, Ordering::Relaxed);
+    }
+
     pub fn set_time(&mut self, time: u64) {
         self.time_remaining = time;
     }
 
-    pub fn set_time_increment(&mut self, time: u16) {
+    pub fn set_time_increment(&mut self, time: u64) {
         self.time_increment = time;
     }
 
@@ -94,6 +97,19 @@ impl Clock {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_stop_before_start() {
+        let mut clock = Clock::new(1, 1000);
+        let mut worker = clock.clone();
+        clock.stop();
+        worker.start(1);
+        assert!(worker.poll(0));
+
+        clock.reset();
+        worker.start(1);
+        assert!(!worker.poll(0));
+    }
 
     #[test]
     fn test_allocated_time() {

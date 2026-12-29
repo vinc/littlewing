@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Fix stack overflow in PEXT builds (#177)
+- Fix protocol issues (#176)
 - Improve clock poll (#175)
 - Fix time increment (#174)
 - Fix fifty-move rule (#173)
