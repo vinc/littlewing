@@ -23,7 +23,7 @@ pub struct Clock {
     moves_level: u16,
     moves_remaining: u16,
     time_remaining: u64,
-    time_increment: u16,
+    time_increment: u64,
     last_nodes_count: u64,
     is_finished: Arc<AtomicBool>,
 }
@@ -65,7 +65,7 @@ impl Clock {
         self.time_remaining = time;
     }
 
-    pub fn set_time_increment(&mut self, time: u16) {
+    pub fn set_time_increment(&mut self, time: u64) {
         self.time_increment = time;
     }
 

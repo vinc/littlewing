@@ -133,7 +133,7 @@ impl XBoard {
         };
         self.game.clock = Clock::new(moves, time * 1000);
 
-        let time_increment = (args[3].parse().unwrap_or(0.0) * 1000.0) as u16;
+        let time_increment = (args[3].parse().unwrap_or(0.0) * 1000.0) as u64;
         self.game.clock.set_time_increment(time_increment);
     }
 
