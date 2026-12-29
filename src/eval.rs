@@ -182,17 +182,17 @@ impl Eval for Game {
         // based on the number of pieces on the board
         let x0 = 32; // Max
         let x1 = 2; // Min
-        let x = occupied.count() as Score; // Current
+        let x = occupied.count() as i32; // Current
 
-        let y0 = position[c][0];
-        let y1 = position[c][1];
-        position_score += (y0 * (x1 - x) + y1 * (x - x0)) / (x1 - x0);
+        let y0 = position[c][0] as i32;
+        let y1 = position[c][1] as i32;
+        position_score += ((y0 * (x1 - x) + y1 * (x - x0)) / (x1 - x0)) as Score;
         material_score += material[c];
         mobility_score += mobility[c] / 10;
 
-        let y0 = position[c ^ 1][0];
-        let y1 = position[c ^ 1][1];
-        position_score -= (y0 * (x1 - x) + y1 * (x - x0)) / (x1 - x0);
+        let y0 = position[c ^ 1][0] as i32;
+        let y1 = position[c ^ 1][1] as i32;
+        position_score -= ((y0 * (x1 - x) + y1 * (x - x0)) / (x1 - x0)) as Score;
         material_score -= material[c ^ 1];
         mobility_score -= mobility[c ^ 1] / 10;
 
@@ -532,5 +532,16 @@ mod tests {
         assert_eq!(white_pawns.count(), 2);
         assert_eq!((black_pawns & white_half_open_files).count(), 0);
         assert_eq!((white_pawns & black_half_open_files).count(), 1);
+    }
+
+    #[test]
+    fn test_score_overflow() {
+        let mut game = Game::new();
+
+        game.load_fen("8/PPPPPPPP/8/8/4k3/8/8/4K3 w - - 0 1").unwrap();
+        assert!(game.eval() > 8 * PAWN_VALUE);
+
+        game.load_fen("8/PPPPPPPP/8/8/4k3/8/8/4K3 b - - 0 1").unwrap();
+        assert!(game.eval() < -8 * PAWN_VALUE);
     }
 }
