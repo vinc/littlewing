@@ -58,10 +58,11 @@ impl UCI {
     }
 
     fn cmd_uci(&mut self) {
+        let hash = TT_SIZE >> 20;
         println!("id name {}", version());
         println!("id author Vincent Ollivier");
         println!("option name Threads type spin default 1 min 1 max 64");
-        println!("option name Hash type spin default 8 min 1 max 16384");
+        println!("option name Hash type spin default {} min 1 max 16384", hash);
         println!("uciok");
     }
 
@@ -82,8 +83,8 @@ impl UCI {
                             self.game.threads_count = args[i].parse().unwrap();
                         },
                         "Hash" => {
-                            let size = args[i].parse::<usize>().unwrap(); // MB
-                            self.game.tt_resize(size << 20);
+                            let hash = args[i].parse::<usize>().unwrap() << 20;
+                            self.game.tt_resize(hash);
                         },
                         _ => {}
                     }
