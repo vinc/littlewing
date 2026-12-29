@@ -1,3 +1,4 @@
+use std::prelude::v1::*;
 use std::arch::x86_64::_pext_u64;
 
 use crate::square::*;
@@ -56,8 +57,8 @@ lazy_static! {
         offsets
     };
 
-    static ref ATTACKS: [Bitboard; SIZE] = {
-        let mut table = [0; SIZE];
+    static ref ATTACKS: Box<[Bitboard]> = {
+        let mut table = vec![0; SIZE].into_boxed_slice();
         for sq in 0..64 {
             // Carry-Rippler: enumerate all subsets of mask
             let mask = ROOK_MASKS[sq];
