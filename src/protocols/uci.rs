@@ -38,10 +38,9 @@ impl UCI {
         self.game.protocol = Protocol::UCI;
         self.game.is_search_verbose = true;
         self.cmd_uci();
-        loop {
-            let mut cmd = String::new();
-            io::stdin().read_line(&mut cmd).unwrap();
-            let args: Vec<&str> = cmd.trim().split(' ').collect();
+        for line in io::stdin().lines() {
+            let line = line.unwrap();
+            let args: Vec<&str> = line.trim().split(' ').collect();
             match args[0] {
                 "quit"       => break,
                 "uci"        => self.cmd_uci(),

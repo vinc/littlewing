@@ -31,9 +31,8 @@ impl XBoard {
     pub fn run(&mut self) {
         self.game.protocol = Protocol::XBoard;
         println!(""); // Acknowledge XBoard mode
-        loop {
-            let mut line = String::new();
-            io::stdin().read_line(&mut line).unwrap();
+        for line in io::stdin().lines() {
+            let line = line.unwrap();
             let args: Vec<&str> = line.trim().split(' ').collect();
             match args[0] {
                 "quit"     => break,
