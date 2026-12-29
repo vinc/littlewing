@@ -151,16 +151,15 @@ impl FEN for Game {
                 fen.push(p.to_char());
             }
 
-            if sq == H1 {
-                break;
-            }
-
             if sq & H1 == H1 { // TODO: is_file_h!(sq)
                 if n > 0 { // TODO: DRY
                     debug_assert!(n < 10);
                     let c = (b'0' + n) as char;
                     fen.push(c);
                     n = 0;
+                }
+                if sq == H1 {
+                    break;
                 }
                 fen.push('/');
                 //sq += 2 * DOWN;
@@ -237,7 +236,8 @@ mod tests {
             "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
             "rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 1",
             "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
-            "8/8/p1p5/1p5p/1P5p/8/PPP2K1p/4R1rk w - - 4 23"
+            "8/8/p1p5/1p5p/1P5p/8/PPP2K1p/4R1rk w - - 4 23",
+            "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1"
         ];
         for &fen in fens.iter() {
             let game = Game::from_fen(fen).unwrap();
