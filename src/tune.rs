@@ -251,14 +251,16 @@ impl Tuner {
 
     /// Compute gradient of error with respect to parameters
     pub fn compute_gradient(&self) -> [f64; MAX_PARAMS] {
+        let mut res = [0.0; MAX_PARAMS];
+
         let chunk_size = self.positions.len() / self.threads_count.max(1);
         let k = self.k;
         let n = self.positions.len() as f64;
 
-        let mut gradient = [0.0; MAX_PARAMS];
         thread::scope(|scope| {
             let handles: Vec<_> = self.positions.chunks(chunk_size).map(|chunk| {
                 scope.spawn(move || {
+                    let mut gradient = [0.0; MAX_PARAMS];
                     for pos in chunk {
                         let eval = pos.trace.eval(&self.params);
                         let s = sigmoid(k, eval);
@@ -307,14 +309,14 @@ impl Tuner {
             }).collect();
 
             for handle in handles {
-                let res = handle.join().unwrap();
+                let gradient = handle.join().unwrap();
                 for i in 0..MAX_PARAMS {
-                    gradient[i] += res[i];
+                    res[i] += gradient[i];
                 }
             }
         });
 
-        gradient
+        res
     }
 
     /// Tune using gradient descent with Adam optimizer
