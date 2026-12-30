@@ -85,8 +85,7 @@ pub struct Trace {
     // Mobility: [kind][color]
     pub mobility: [[i32; 2]; 6],
 
-    // PST: [kind][square][color]
-    pub pst: Vec<(u8, Square, Color)>,
+    pub pst: Vec<(Kind, Square, Color)>,
 
     pub side: i32,
     pub piece_count: i32,
