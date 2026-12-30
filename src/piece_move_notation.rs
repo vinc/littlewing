@@ -1,4 +1,5 @@
 use std::prelude::v1::*;
+use core::panic;
 
 #[cfg(feature = "std")]
 use regex::Regex;
