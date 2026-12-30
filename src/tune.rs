@@ -62,7 +62,7 @@ fn compute_trace(game: &Game) -> Trace {
             while let Some(sq) = pieces.next() {
                 let targets = piece_attacks(c | p, sq, occupied);
                 trace.mobility[kind][ci] += targets.count() as i32;
-                trace.pst[kind][sq.flip(c) as usize][ci] = 1;
+                trace.pst.push((kind, sq.flip(c) as usize, ci));
                 trace.piece_count += 1;
             }
         }
@@ -87,7 +87,7 @@ pub struct Trace {
     pub mobility: [[i32; 2]; 6],
 
     // PST: [kind][square][color]
-    pub pst: [[[i32; 2]; 64]; 6],
+    pub pst: Vec<(usize, usize, usize)>,
 
     pub side: i32,
     pub piece_count: i32,
@@ -117,29 +117,21 @@ impl Trace {
         let x0 = 32.0; // Opening (max pieces)
         let x1 = 2.0;  // Endgame (min pieces)
 
-        for kind in 0..6 {
-            for sq in 0..64 {
-                for c in 0..2 {
-                    if self.pst[kind][sq][c] > 0 {
-                        // Get PST parameters for opening and endgame
-                        let pst_idx_opening = PST_INDEX + kind * 64 * 2 + sq;
-                        let pst_idx_endgame = pst_idx_opening + 64;
+        for &(kind, sq, c) in &self.pst {
+            // Get PST parameters for opening and endgame
+            let pst_idx_opening = PST_INDEX + kind * 64 * 2 + sq;
+            let pst_idx_endgame = pst_idx_opening + 64;
 
-                        let opening_val = params[pst_idx_opening];
-                        let endgame_val = params[pst_idx_endgame];
+            let opening_val = params[pst_idx_opening];
+            let endgame_val = params[pst_idx_endgame];
 
-                        // Linear interpolation
-                        let interpolated = (opening_val * (x1 - x) + endgame_val * (x - x0)) / (x1 - x0);
+            // Linear interpolation
+            let interpolated = (opening_val * (x1 - x) + endgame_val * (x - x0)) / (x1 - x0);
 
-                        let count = self.pst[kind][sq][c] as f64;
-
-                        if c == 0 {
-                            score += count * interpolated;
-                        } else {
-                            score -= count * interpolated;
-                        }
-                    }
-                }
+            if c == 0 {
+                score += interpolated;
+            } else {
+                score -= interpolated;
             }
         }
 
@@ -157,7 +149,7 @@ impl Default for Trace {
             queens: [0; 2],
             bishop_pair: [0; 2],
             mobility: [[0; 2]; 6],
-            pst: [[[0; 2]; 64]; 6],
+            pst: Vec::new(),
             side: 0,
             piece_count: 0,
         }
@@ -302,26 +294,17 @@ impl Tuner {
                     let x0 = 32.0;
                     let x1 = 2.0;
 
-                    for kind in 0..6 {
-                        for sq in 0..64 {
-                            for c in 0..2 {
-                                let count = pos.trace.pst[kind][sq][c] as f64;
-                                if count == 0.0 {
-                                    continue;
-                                }
+                    for &(kind, sq, c) in &pos.trace.pst {
+                        let pst_idx_opening = PST_INDEX + kind * 64 * 2 + sq;
+                        let pst_idx_endgame = pst_idx_opening + 64;
 
-                                let pst_idx_opening = PST_INDEX + kind * 64 * 2 + sq;
-                                let pst_idx_endgame = pst_idx_opening + 64;
+                        let sign = if c == 0 { 1.0 } else { -1.0 };
 
-                                let sign = if c == 0 { 1.0 } else { -1.0 };
+                        // d(interpolated)/d(opening) = (x1 - x) / (x1 - x0)
+                        gradient[pst_idx_opening] += coefficient * sign * (x1 - x) / (x1 - x0);
 
-                                // d(interpolated)/d(opening) = (x1 - x) / (x1 - x0)
-                                gradient[pst_idx_opening] += coefficient * sign * count * (x1 - x) / (x1 - x0);
-
-                                // d(interpolated)/d(endgame) = (x - x0) / (x1 - x0)
-                                gradient[pst_idx_endgame] += coefficient * sign * count * (x - x0) / (x1 - x0);
-                            }
-                        }
+                        // d(interpolated)/d(endgame) = (x - x0) / (x1 - x0)
+                        gradient[pst_idx_endgame] += coefficient * sign * (x - x0) / (x1 - x0);
                     }
                 }
                 gradient
