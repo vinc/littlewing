@@ -1,4 +1,5 @@
 use std::prelude::v1::*;
+use core::panic;
 use std::ops::{Index, IndexMut};
 
 use crate::color::*;

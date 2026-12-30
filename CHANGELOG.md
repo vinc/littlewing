@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix compilation warnings (#181)
 - Fix colors on Windows (#178)
 - Fix stack overflow in PEXT builds (#177)
 - Fix protocol issues (#176)
