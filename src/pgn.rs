@@ -173,10 +173,8 @@ impl ToPGN for Game {
             self.make_move(m);
             self.plies.push(m);
 
-            if self.is_mate() {
-                line.push('#');
-            } else if self.is_check(self.side()) {
-                line.push('+');
+            if self.is_check(self.side()) {
+                line.push(if self.is_mate() { '#' } else { '+' });
             }
 
             if line.len() > 70 {
@@ -269,6 +267,18 @@ mod tests {
 
         let content = fs::read_to_string("tests/fool.pgn").unwrap();
         assert_eq!(pgn.to_string(), content);
+    }
+
+    #[test]
+    fn test_stalemate_to_pgn() {
+        let mut game = Game::from_fen("7k/5K2/8/8/8/8/8/6Q1 w - - 0 1").unwrap();
+        let m = PieceMove::new(G1, G6, QUIET_MOVE);
+        game.make_move(m);
+        game.plies.push(m);
+
+        let pgn = game.to_pgn();
+        assert_eq!(pgn.result(), "1/2-1/2".to_string());
+        assert_eq!(pgn.body, "1. Qg6 1/2-1/2\n");
     }
 
     #[test]
