@@ -30,7 +30,7 @@ pub const KNIGHT_MOBILITY: Score =    18;
 pub const BISHOP_MOBILITY: Score =    58;
 pub const ROOK_MOBILITY:   Score =    36;
 pub const QUEEN_MOBILITY:  Score =    16;
-pub const TEMPO:           Score =     0;
+pub const TEMPO:           Score =    10;
 
 lazy_static! {
     pub static ref PT: [Score; 14] = {
