@@ -38,8 +38,8 @@ fn sigmoid(k: f64, eval: f64) -> f64 {
 
 fn compute_trace(game: &Game) -> Trace {
     let mut trace = Trace::default();
-    let occupied = game.bitboard(WHITE) | game.bitboard(BLACK);
 
+    let occupied = game.bitboard(WHITE) | game.bitboard(BLACK);
     for &c in &COLORS {
         let ci = c as usize;
 
@@ -197,40 +197,39 @@ impl Tuner {
     }
 
     pub fn load_epd(&mut self, path: &Path, game: &Game) -> std::io::Result<()> {
-        self.threads_count = game.threads_count;
-
-        let dataset = fs::read_to_string(path)?;
         println!("Loading dataset...");
-        let lines: Vec<String> = dataset.lines().map(|s| s.to_string()).collect();
+        let dataset = fs::read_to_string(path)?;
+        let lines: Vec<_> = dataset.lines().collect();
+        self.threads_count = game.threads_count;
         let chunk_size = lines.len() / self.threads_count.max(1);
-        let handles: Vec<_> = lines.chunks(chunk_size).map(|chunk| {
-            let chunk = chunk.to_vec();
-            let mut game = game.clone();
-            thread::spawn(move || {
-                let mut res = Vec::new();
-                for line in chunk {
-                    let args: Vec<_> = line.split(';').collect();
-                    if args.len() > 1 {
-                        let fen = args[0].trim();
-                        if game.load_fen(fen).is_ok() {
-                            let trace = compute_trace(&game);
-                            let wdl = match args[1].trim() {
-                                "1-0"     => 1.0,
-                                "1/2-1/2" => 0.5,
-                                "0-1"     => 0.0,
-                                _         => continue,
-                            };
-                            res.push(EvaluatedPosition { trace, wdl });
+        thread::scope(|scope| {
+            let handles: Vec<_> = lines.chunks(chunk_size).map(|chunk| {
+                let mut game = game.clone();
+                scope.spawn(move || {
+                    let mut res = Vec::new();
+                    for line in chunk {
+                        let args: Vec<_> = line.split(';').collect();
+                        if args.len() > 1 {
+                            let fen = args[0].trim();
+                            if game.load_fen(fen).is_ok() {
+                                let trace = compute_trace(&game);
+                                let wdl = match args[1].trim() {
+                                    "1-0"     => 1.0,
+                                    "1/2-1/2" => 0.5,
+                                    "0-1"     => 0.0,
+                                    _         => continue,
+                                };
+                                res.push(EvaluatedPosition { trace, wdl });
+                            }
                         }
                     }
-                }
-                res
-            })
-        }).collect();
-        for handle in handles {
-            let res = handle.join().unwrap();
-            self.positions.extend_from_slice(&res);
-        }
+                    res
+                })
+            }).collect();
+            for handle in handles {
+                self.positions.extend(handle.join().unwrap());
+            }
+        });
         println!("Loaded {} positions", self.positions.len());
         println!();
         Ok(())
