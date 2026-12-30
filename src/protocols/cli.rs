@@ -726,8 +726,12 @@ impl CLI {
         let mut epd = File::create(dst)?;
         let buf = fs::read_to_string(src)?;
         let n = buf.matches("[Result").count();
-        let mut s = String::new();
+
+        let clock = self.game.clock.clone();
+        self.game.clock = Clock::new(1, u64::MAX); // Unlimited clock for quiescence
+
         let sep = "\n\n";
+        let mut s = String::new();
         for (i, chunk) in buf.split(sep).enumerate() {
             s.push_str(chunk);
             s.push_str(sep);
@@ -749,6 +753,7 @@ impl CLI {
                 s.clear();
             }
         }
+        self.game.clock = clock;
         println!();
         Ok(State::Running)
     }
