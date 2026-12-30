@@ -729,6 +729,7 @@ impl CLI {
 
         let clock = self.game.clock.clone();
         self.game.clock = Clock::new(1, u64::MAX); // Unlimited clock for quiescence
+        self.game.tt.clear();
 
         let sep = "\n\n";
         let mut s = String::new();

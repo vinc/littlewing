@@ -222,7 +222,6 @@ impl LoadPGN for Game {
                     continue;
                 }
 
-                self.tt.clear();
                 self.moves.clear_all();
                 if let Some(m) = self.parse_move(word) {
                     self.make_move(m);
