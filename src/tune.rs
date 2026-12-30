@@ -2,7 +2,6 @@ use std::prelude::v1::*;
 use std::fs;
 use std::path::Path;
 use std::thread;
-use std::sync::Arc;
 
 use crate::attack::piece_attacks;
 use crate::color::*;
@@ -255,69 +254,68 @@ impl Tuner {
     /// Compute gradient of error with respect to parameters
     pub fn compute_gradient(&self) -> [f64; MAX_PARAMS] {
         let chunk_size = self.positions.len() / self.threads_count.max(1);
-        let params = Arc::new(self.params);
         let k = self.k;
         let n = self.positions.len() as f64;
 
-        let handles: Vec<_> = self.positions.chunks(chunk_size).map(|chunk| {
-            let chunk = chunk.to_vec();
-            let params = Arc::clone(&params);
-            thread::spawn(move || {
-                let mut gradient = [0.0; MAX_PARAMS];
-                for pos in &chunk {
-                    let eval = pos.trace.eval(&params);
-                    let s = sigmoid(k, eval);
-
-                    let error = pos.wdl - s;
-                    let dsigmoid_deval = s * (1.0 - s) * k * 10_f64.ln() / 400.0;
-                    let coefficient = -2.0 * error * dsigmoid_deval / n;
-
-                    // Material gradients
-                    gradient[P] += coefficient * (pos.trace.pawns[0] - pos.trace.pawns[1]) as f64;
-                    gradient[N] += coefficient * (pos.trace.knights[0] - pos.trace.knights[1]) as f64;
-                    gradient[B] += coefficient * (pos.trace.bishops[0] - pos.trace.bishops[1]) as f64;
-                    gradient[R] += coefficient * (pos.trace.rooks[0] - pos.trace.rooks[1]) as f64;
-                    gradient[Q] += coefficient * (pos.trace.queens[0] - pos.trace.queens[1]) as f64;
-                    gradient[BP] += coefficient * (pos.trace.bishop_pair[0] - pos.trace.bishop_pair[1]) as f64;
-
-                    // Mobility gradients
-                    for i in 0..4 { // Only for N, B, R, and Q
-                        let mob = pos.trace.mobility[i + 1];
-                        gradient[MOB + i] += coefficient * (mob[0] - mob[1]) as f64 / 10.0;
-                    }
-
-                    // Tempo gradient
-                    gradient[T] += coefficient * pos.trace.side as f64;
-
-                    // PST gradients
-                    let x = pos.trace.piece_count as f64;
-                    let x0 = 32.0;
-                    let x1 = 2.0;
-
-                    for &(kind, sq, c) in &pos.trace.pst {
-                        let pst_idx_opening = PST_INDEX + (kind as usize) * 64 * 2 + (sq as usize);
-                        let pst_idx_endgame = pst_idx_opening + 64;
-
-                        let sign = if c == 0 { 1.0 } else { -1.0 };
-
-                        // d(interpolated)/d(opening) = (x1 - x) / (x1 - x0)
-                        gradient[pst_idx_opening] += coefficient * sign * (x1 - x) / (x1 - x0);
-
-                        // d(interpolated)/d(endgame) = (x - x0) / (x1 - x0)
-                        gradient[pst_idx_endgame] += coefficient * sign * (x - x0) / (x1 - x0);
-                    }
-                }
-                gradient
-            })
-        }).collect();
-
         let mut gradient = [0.0; MAX_PARAMS];
-        for handle in handles {
-            let res = handle.join().unwrap();
-            for i in 0..MAX_PARAMS {
-                gradient[i] += res[i];
+        thread::scope(|scope| {
+            let handles: Vec<_> = self.positions.chunks(chunk_size).map(|chunk| {
+                scope.spawn(move || {
+                    for pos in chunk {
+                        let eval = pos.trace.eval(&self.params);
+                        let s = sigmoid(k, eval);
+
+                        let error = pos.wdl - s;
+                        let dsigmoid_deval = s * (1.0 - s) * k * 10_f64.ln() / 400.0;
+                        let coefficient = -2.0 * error * dsigmoid_deval / n;
+
+                        // Material gradients
+                        gradient[P] += coefficient * (pos.trace.pawns[0] - pos.trace.pawns[1]) as f64;
+                        gradient[N] += coefficient * (pos.trace.knights[0] - pos.trace.knights[1]) as f64;
+                        gradient[B] += coefficient * (pos.trace.bishops[0] - pos.trace.bishops[1]) as f64;
+                        gradient[R] += coefficient * (pos.trace.rooks[0] - pos.trace.rooks[1]) as f64;
+                        gradient[Q] += coefficient * (pos.trace.queens[0] - pos.trace.queens[1]) as f64;
+                        gradient[BP] += coefficient * (pos.trace.bishop_pair[0] - pos.trace.bishop_pair[1]) as f64;
+
+                        // Mobility gradients
+                        for i in 0..4 { // Only for N, B, R, and Q
+                            let mob = pos.trace.mobility[i + 1];
+                            gradient[MOB + i] += coefficient * (mob[0] - mob[1]) as f64 / 10.0;
+                        }
+
+                        // Tempo gradient
+                        gradient[T] += coefficient * pos.trace.side as f64;
+
+                        // PST gradients
+                        let x = pos.trace.piece_count as f64;
+                        let x0 = 32.0;
+                        let x1 = 2.0;
+
+                        for &(kind, sq, c) in &pos.trace.pst {
+                            let pst_idx_opening = PST_INDEX + (kind as usize) * 64 * 2 + (sq as usize);
+                            let pst_idx_endgame = pst_idx_opening + 64;
+
+                            let sign = if c == 0 { 1.0 } else { -1.0 };
+
+                            // d(interpolated)/d(opening) = (x1 - x) / (x1 - x0)
+                            gradient[pst_idx_opening] += coefficient * sign * (x1 - x) / (x1 - x0);
+
+                            // d(interpolated)/d(endgame) = (x - x0) / (x1 - x0)
+                            gradient[pst_idx_endgame] += coefficient * sign * (x - x0) / (x1 - x0);
+                        }
+                    }
+                    gradient
+                })
+            }).collect();
+
+            for handle in handles {
+                let res = handle.join().unwrap();
+                for i in 0..MAX_PARAMS {
+                    gradient[i] += res[i];
+                }
             }
-        }
+        });
+
         gradient
     }
 
