@@ -743,7 +743,7 @@ impl CLI {
                 self.game.walk_pgn(&pgn, |game| {
                     if ply > min * 2 { // Skip <min> opening moves
                         let e = game.eval();
-                        let q = game.quiescence(e - 1, e + 1, 0, 0);
+                        let q = game.quiescence(-INF, INF, 0, 0);
                         if !quiet || (e - q).abs() < 50 { // Skip non-quiet moves
                             writeln!(epd, "{}; {}", game.to_fen(), pgn.result()).ok();
                         }
