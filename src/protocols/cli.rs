@@ -1,3 +1,6 @@
+use rand::SeedableRng;
+use rand::seq::SliceRandom;
+use rand_xorshift::XorShiftRng;
 use rustyline::{Context, Editor};
 use rustyline::completion::Completer;
 use rustyline::error::ReadlineError;
@@ -702,6 +705,7 @@ impl CLI {
         let mut src = "";
         let mut dst = "";
         let mut min = 0;
+        let mut count = usize::MAX;
         let mut quiet = false;
 
         for arg in &args[1..] {
@@ -709,6 +713,7 @@ impl CLI {
                 Some(("src", val)) => src = val,
                 Some(("dst", val)) => dst = val,
                 Some(("min", val)) => min = val.parse().unwrap_or(0),
+                Some(("count", val)) => count = val.parse().unwrap_or(usize::MAX),
                 Some(("quiet", val)) => quiet = val.parse().unwrap_or(false),
                 Some(_) => return Err("unknown arg key given".into()),
                 None => return Err("unknown arg given".into()),
@@ -723,6 +728,7 @@ impl CLI {
         }
 
         println!("Reading file...");
+        let mut rng = XorShiftRng::seed_from_u64(0);
         let mut epd = File::create(dst)?;
         let buf = fs::read_to_string(src)?;
         let n = buf.matches("[Result").count();
@@ -741,16 +747,20 @@ impl CLI {
                 io::stdout().flush().ok();
                 let pgn = PGN::from(s.as_str());
                 let mut ply = 1;
+                let mut lines = Vec::new();
                 self.game.walk_pgn(&pgn, |game| {
                     if ply > min * 2 { // Skip <min> opening moves
                         let e = game.eval();
                         let q = game.quiescence(-INF, INF, 0, 0);
                         if !quiet || (e - q).abs() < 50 { // Skip non-quiet moves
-                            writeln!(epd, "{}; {}", game.to_fen(), pgn.result()).ok();
+                            lines.push(format!("{}; {}", game.to_fen(), pgn.result()));
                         }
                     }
                     ply += 1;
                 });
+                for line in lines.partial_shuffle(&mut rng, count).0 { // Keep <count> positions
+                    writeln!(epd, "{}", line)?;
+                }
                 s.clear();
             }
         }
