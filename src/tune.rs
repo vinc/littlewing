@@ -12,7 +12,7 @@ use crate::bitboard::{BitboardExt, BitboardIterator};
 use crate::game::Game;
 use crate::fen::FEN;
 use crate::piece_square_table::PST;
-use crate::square::SquareExt;
+use crate::square::{Square, SquareExt};
 
 const P: usize = 0;
 const N: usize = 1;
@@ -62,7 +62,7 @@ fn compute_trace(game: &Game) -> Trace {
             while let Some(sq) = pieces.next() {
                 let targets = piece_attacks(c | p, sq, occupied);
                 trace.mobility[kind][ci] += targets.count() as i32;
-                trace.pst.push((kind, sq.flip(c) as usize, ci));
+                trace.pst.push((kind as u8, sq.flip(c), c));
                 trace.piece_count += 1;
             }
         }
@@ -87,7 +87,7 @@ pub struct Trace {
     pub mobility: [[i32; 2]; 6],
 
     // PST: [kind][square][color]
-    pub pst: Vec<(usize, usize, usize)>,
+    pub pst: Vec<(u8, Square, Color)>,
 
     pub side: i32,
     pub piece_count: i32,
@@ -119,7 +119,7 @@ impl Trace {
 
         for &(kind, sq, c) in &self.pst {
             // Get PST parameters for opening and endgame
-            let pst_idx_opening = PST_INDEX + kind * 64 * 2 + sq;
+            let pst_idx_opening = PST_INDEX + (kind as usize) * 64 * 2 + (sq as usize);
             let pst_idx_endgame = pst_idx_opening + 64;
 
             let opening_val = params[pst_idx_opening];
@@ -295,7 +295,7 @@ impl Tuner {
                     let x1 = 2.0;
 
                     for &(kind, sq, c) in &pos.trace.pst {
-                        let pst_idx_opening = PST_INDEX + kind * 64 * 2 + sq;
+                        let pst_idx_opening = PST_INDEX + (kind as usize) * 64 * 2 + (sq as usize);
                         let pst_idx_endgame = pst_idx_opening + 64;
 
                         let sign = if c == 0 { 1.0 } else { -1.0 };
