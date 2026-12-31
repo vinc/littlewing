@@ -787,8 +787,6 @@ impl CLI {
 
         let mut tuner = Tuner::new();
         tuner.load_epd(path, &self.game).unwrap();
-        tuner.k = 0.7;
-        tuner.tune(iterations / 10, learning_rate);
         tuner.tune_k();
         tuner.tune(iterations, learning_rate);
         tuner.print_params();
