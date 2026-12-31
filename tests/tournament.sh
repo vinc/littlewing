@@ -38,6 +38,7 @@ else
     -engine cmd="littlewing-0.8.1-33-gcf1f01d" proto=uci name="Little Wing 0.8.1-33-gcf1f01d (UCI)" \
     -engine cmd="crafty" proto=xboard whitepov initstr="hash ${H}M" name="Crafty 19.19" \
     -engine cmd="fruit" proto=uci name="Fruit 2.1" \
+    -engine cmd="ethereal" proto=uci name="Ethereal 8.19" \
     -engine cmd="akimbo" proto=uci name="Akimbo 0.3.0" \
     -engine cmd="stash-v21" proto=uci name="Stash 21.0" \
     -engine cmd="stash-v20" proto=uci name="Stash 20.0" \
