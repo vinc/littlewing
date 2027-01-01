@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix small issues (#183)
 - Optimize tuner (#179)
 - Fix PGN stalemate (#182)
 - Fix compilation warnings (#181)
