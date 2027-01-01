@@ -304,8 +304,6 @@ fn half_open_files(pawns: Bitboard, opponent_pawns: Bitboard) -> Bitboard {
 
 #[cfg(test)]
 mod tests {
-    use crate::color::*;
-    use crate::piece::*;
     use super::*;
     use crate::fen::FEN;
     use crate::game::Game;

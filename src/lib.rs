@@ -68,7 +68,6 @@ mod sliders {
 }
 
 pub mod attack;
-mod piece_move;
 mod piece_move_list;
 mod positions;
 mod piece_square_table;
@@ -99,6 +98,9 @@ pub mod history;
 
 /// Portable Game Notation support
 pub mod pgn;
+
+/// Piece move type
+pub mod piece_move;
 
 /// Piece move generator
 pub mod piece_move_generator;

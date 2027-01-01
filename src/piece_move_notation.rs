@@ -245,7 +245,6 @@ impl PieceMoveNotationExt for Game {
 
 #[cfg(test)]
 mod tests {
-    use crate::common::*;
     use crate::piece_move::PieceMove;
     use crate::fen::FEN;
     use crate::game::Game;

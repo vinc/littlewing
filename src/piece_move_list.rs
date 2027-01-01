@@ -421,7 +421,6 @@ impl IndexMut<usize> for PieceMoveList {
 
 #[cfg(test)]
 mod tests {
-    use crate::common::*;
     use super::*;
 
     #[test]

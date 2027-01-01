@@ -518,37 +518,6 @@ impl CLI {
         Ok(State::Running)
     }
 
-    fn cmd_divide(&mut self, args: &[&str]) -> Result<State, Box<dyn Error>> {
-        if args.len() != 2 {
-            return Err("no <depth> given".into());
-        }
-        let d = args[1].parse::<Depth>()?;
-
-        self.game.moves.skip_ordering = true;
-        self.game.moves.skip_killers = true;
-        let mut moves_count = 0u64;
-        let mut nodes_count = 0u64;
-
-        let side = self.game.side();
-        self.game.moves.clear();
-        while let Some(m) = self.game.next_move() {
-            let move_str = if self.show_san { self.game.move_to_san(m) } else { m.to_lan() };
-            self.game.make_move(m);
-            if !self.game.is_check(side) {
-                let r = self.game.perft(d);
-                println!("{} {}", move_str, r);
-                moves_count += 1;
-                nodes_count += r;
-            }
-            self.game.undo_move(m);
-        }
-
-        println!();
-        println!("Moves: {}", moves_count);
-        println!("Nodes: {}", nodes_count);
-        Ok(State::Running)
-    }
-
     fn cmd_threads(&mut self, args: &[&str]) -> Result<State, Box<dyn Error>> {
         if args.len() < 2 {
             return Err("no <number> given".into());
@@ -572,6 +541,46 @@ impl CLI {
         }
         let depth = args[1].parse::<usize>()?;
         self.max_depth = (depth + 1) as Depth;
+        Ok(State::Running)
+    }
+
+    fn cmd_divide(&mut self, args: &[&str]) -> Result<State, Box<dyn Error>> {
+        if args.len() != 2 {
+            return Err("no <depth> given".into());
+        }
+        let d = args[1].parse::<Depth>()?;
+
+        self.game.moves.skip_ordering = true;
+        self.game.moves.skip_killers = true;
+
+        let mut moves_count = 0u64;
+        let mut nodes_count = 0u64;
+
+        let side = self.game.side();
+        self.game.moves.clear();
+        while let Some(m) = self.game.next_move() {
+            let move_str = if self.show_san {
+                self.game.move_to_san(m)
+            } else {
+                m.to_lan()
+            };
+            self.game.make_move(m);
+            if !self.game.is_check(side) {
+                let r = self.game.perft(d);
+                println!("{} {}", move_str, r);
+                moves_count += 1;
+                nodes_count += r;
+            }
+            self.game.undo_move(m);
+        }
+
+        println!();
+        println!("Moves: {}", moves_count);
+        println!("Nodes: {}", nodes_count);
+
+        self.game.moves.skip_ordering = false;
+        self.game.moves.skip_killers = false;
+
         Ok(State::Running)
     }
 
@@ -603,18 +612,24 @@ impl CLI {
                 depth += 1;
             }
         }
+
+        self.game.moves.skip_ordering = false;
+        self.game.moves.skip_killers = false;
+
         Ok(State::Running)
     }
 
     fn cmd_perftsuite(&mut self, args: &[&str]) -> Result<State, Box<dyn Error>> {
-        self.game.moves.skip_ordering = true;
-        self.game.moves.skip_killers = true;
-
         if args.len() == 1 {
             return Err("no <epd> given".into());
         }
+
         let path = Path::new(args[1]);
         let file = fs::read_to_string(path)?;
+
+        self.game.moves.skip_ordering = true;
+        self.game.moves.skip_killers = true;
+
         for line in file.lines() {
             let mut fields = line.split(';');
             let fen = fields.next().unwrap().trim();
@@ -639,6 +654,10 @@ impl CLI {
             }
             println!();
         }
+
+        self.game.moves.skip_ordering = false;
+        self.game.moves.skip_killers = false;
+
         Ok(State::Running)
     }
 

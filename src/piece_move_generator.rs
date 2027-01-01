@@ -500,9 +500,6 @@ impl PieceMoveGeneratorExt for Game {
 
 #[cfg(test)]
 mod tests {
-    use crate::color::*;
-    use crate::piece::*;
-    use crate::common::*;
     use crate::piece_move::PieceMove;
     use crate::fen::FEN;
     use crate::game::Game;
