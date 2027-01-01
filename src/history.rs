@@ -75,8 +75,6 @@ fn delta(depth: Depth, quadra: Score, linear: Score, offset: Score) -> Score {
 
 #[cfg(test)]
 mod tests {
-    use std::prelude::v1::*;
-    use crate::common::*;
     use crate::fen::FEN;
     use crate::game::Game;
     use crate::piece_move_notation::PieceMoveNotation;

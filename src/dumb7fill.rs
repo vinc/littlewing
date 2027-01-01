@@ -51,7 +51,6 @@ pub fn rook_attacks(from: Square, occupied: Bitboard) -> Bitboard {
 
 #[cfg(test)]
 mod tests {
-    use crate::common::*;
     use super::*;
 
     #[test]

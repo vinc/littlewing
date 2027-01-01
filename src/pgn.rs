@@ -242,7 +242,6 @@ mod tests {
     use std::fs;
 
     use crate::square::*;
-    use crate::common::*;
     use crate::game::Game;
     use crate::piece_move::PieceMove;
     use crate::piece_move_generator::PieceMoveGenerator;

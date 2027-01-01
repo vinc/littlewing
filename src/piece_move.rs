@@ -118,8 +118,6 @@ impl fmt::Debug for PieceMove {
 
 #[cfg(test)]
 mod tests {
-    use crate::piece::*;
-    use crate::common::*;
     use super::*;
 
     #[test]
