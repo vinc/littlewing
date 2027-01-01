@@ -21,19 +21,16 @@ use crate::piece_square_table::PST;
 
 pub const KING_VALUE:      Score = 10000;
 pub const PAWN_VALUE:      Score =   100;
-
-pub const KNIGHT_VALUE:    Score =   304;
-pub const BISHOP_VALUE:    Score =   292;
-pub const ROOK_VALUE:      Score =   487;
-pub const QUEEN_VALUE:     Score =  1013;
-pub const BISHOP_PAIR:     Score =    33;
-
-pub const KNIGHT_MOBILITY: Score =    24;
-pub const BISHOP_MOBILITY: Score =    47;
-pub const ROOK_MOBILITY:   Score =    39;
-pub const QUEEN_MOBILITY:  Score =    21;
-
-pub const TEMPO:           Score =    11;
+pub const KNIGHT_VALUE:    Score =   303;
+pub const BISHOP_VALUE:    Score =   290;
+pub const ROOK_VALUE:      Score =   471;
+pub const QUEEN_VALUE:     Score =   980;
+pub const BISHOP_PAIR:     Score =    39;
+pub const KNIGHT_MOBILITY: Score =    14;
+pub const BISHOP_MOBILITY: Score =    52;
+pub const ROOK_MOBILITY:   Score =    38;
+pub const QUEEN_MOBILITY:  Score =    23;
+pub const TEMPO:           Score =    10;
 
 lazy_static! {
     pub static ref PT: [Score; 14] = {

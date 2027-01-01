@@ -1,6 +1,7 @@
 use crate::color::*;
 
 pub type Piece = u8;
+pub type Kind = u8;
 
 #[allow(dead_code)]
 pub const LEAPER: Piece = 0b0000;

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Optimize tuner (#179)
 - Fix PGN stalemate (#182)
 - Fix compilation warnings (#181)
 - Fix colors on Windows (#178)
