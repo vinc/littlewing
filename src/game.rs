@@ -55,7 +55,7 @@ impl Game {
             show_coordinates: false,
             threads_count: 0,
             nodes_count: 0,
-            clock: Clock::new(40, 5 * 60),
+            clock: Clock::new(40, 5 * 60 * 1000), // 40 moves in 5 minutes
             bitboards: [0; 14],
             board: [EMPTY; 64],
             moves: Box::new(PieceMoveList::new()),
