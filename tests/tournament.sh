@@ -35,7 +35,7 @@ else
     -ratinginterval 20 -recover -pgnout "$F" -games 2 \
     -resign movecount=3 score=1000 -draw movenumber=40 movecount=8 score=10 \
     -openings file=8moves_v3.pgn format=pgn order=random \
-    -engine cmd="littlewing-0.8.1-33-gcf1f01d" proto=uci name="Little Wing 0.8.1-33-gcf1f01d (UCI)" \
+    -engine cmd="littlewing-0.9.0" proto=uci name="Little Wing 0.9.0 (UCI)" \
     -engine cmd="crafty" proto=xboard whitepov initstr="hash ${H}M" name="Crafty 19.19" \
     -engine cmd="fruit" proto=uci name="Fruit 2.1" \
     -engine cmd="ethereal" proto=uci name="Ethereal 8.19" \
@@ -43,8 +43,6 @@ else
     -engine cmd="stash-v21" proto=uci name="Stash 21.0" \
     -engine cmd="stash-v20" proto=uci name="Stash 20.0" \
     -engine cmd="stash-v19" proto=uci name="Stash 19.0" \
-    -engine cmd="stash-v18" proto=uci name="Stash 18.0" \
-    -engine cmd="sungorus" proto=uci name="Sungorus 1.4" \
     -each tc="$TC" option.Hash="$H"
     #-engine cmd="spacedog" proto=uci name="Spacedog 0.97.7" \
     #-engine cmd="foxsee" proto=uci name="FoxSEE 8.2" \
@@ -55,5 +53,7 @@ else
     #-engine cmd="odonata" proto=uci name="Odonata 0.4.0" \
     #-engine cmd="stash-v16" proto=uci name="Stash 16.0" \
     #-engine cmd="stash-v17" proto=uci name="Stash 17.0" \
+    #-engine cmd="stash-v18" proto=uci name="Stash 18.0" \
+    #-engine cmd="sungorus" proto=uci name="Sungorus 1.4" \
     #-engine cmd="littlewing" proto=xboard option.memory="$H" name="Little Wing (XB)" \
 fi
