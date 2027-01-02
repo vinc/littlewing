@@ -8,7 +8,7 @@ Little Wing is the successor of my previous engine [Purple Haze](https://github.
 
 The project started in December 2014 to learn the Rust language and play with
 bitboards, both experiments were conclusive and Little Wing it is still
-maintained in 2026.
+maintained in 2027.
 
 Currently evaluated at 2500+ ELO on CCRL.
 

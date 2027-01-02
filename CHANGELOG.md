@@ -1,23 +1,33 @@
 # Changelog
 
 ## Unreleased
-- Fix small issues (#183)
-- Optimize tuner (#179)
+
+## 0.9.0 (2027-01-02)
+### Fixed
 - Fix PGN stalemate (#182)
-- Fix compilation warnings (#181)
-- Fix colors on Windows (#178)
-- Fix stack overflow in PEXT builds (#177)
-- Fix protocol issues (#176)
-- Improve clock poll (#175)
-- Fix time increment (#174)
-- Fix fifty-move rule (#173)
-- Fix static exchange evaluation (#124)
 - Fix castling rights after rook capture (#172)
-- Optimize modulo in TT (#171)
-- Use ref to eval tables (#170)
+- Fix colors on Windows (#178)
+- Fix compilation warnings (#181)
+- Fix fifty-move rule (#173)
+- Fix protocol issues (#176)
+- Fix small issues (#183)
+- Fix stack overflow in PEXT builds (#177)
+- Fix static exchange evaluation (#124)
+- Fix time increment (#174)
+### Added
 - Add null window to root search (#169)
-- Keep best move from aborted search (#168)
+### Changed
 - Discard aborted search score (#167)
+- Improve clock poll (#175)
+- Keep best move from aborted search (#168)
+- Optimize modulo in TT (#171)
+- Optimize tuner (#179)
+- Use ref to eval tables (#170)
+### Bumped
+- Update dirs requirement from 6.0.0 to 7.0.0 (#161)
+- Update rustyline requirement from 18.0.1 to 19.0.0 (#162)
+- Update rustyline-derive requirement from 0.12.0 to 0.13.0 (#163)
+- Update branches requirement from 0.4.4 to 0.5.2 (#166)
 
 ## 0.8.1 (2026-10-17)
 ### Added
